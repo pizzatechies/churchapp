@@ -78,6 +78,10 @@ if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
   ufw allow 443/tcp
 fi
 
+# The church's own address name, from its name: "LifeSource Church" -> /church/lifesource/
+CHURCH_SLUG=$(printf '%s' "$CHURCH_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//; s/-church$//' | cut -c1-40)
+CHURCH_SLUG=${CHURCH_SLUG:-main}
+
 echo "--- Working out the web addresses"
 IP=$(curl -fsS --max-time 15 https://api.ipify.org || curl -fsS --max-time 15 https://ifconfig.me)
 if [ -z "$ADMIN_DOMAIN" ]; then ADMIN_DOMAIN="admin.${IP//./-}.sslip.io"; fi
@@ -108,7 +112,7 @@ POSTGRES_DB=ecclesia
 POSTGRES_USER=ecclesia
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 CHURCH_COUNTRY=$CHURCH_COUNTRY
-ECCLESIA_DEFAULT_CHURCH=main
+ECCLESIA_DEFAULT_CHURCH=$CHURCH_SLUG
 CHURCH_NAME=$CHURCH_NAME
 ADMIN_USERNAME=$ADMIN_USERNAME
 ADMIN_PASSWORD=$ADMIN_PASSWORD
@@ -177,7 +181,10 @@ Ecclesia is installed.
 
 Ecclesia Admin (church office):  https://$ADMIN_DOMAIN
 Ecclesia Connect (members):      https://$MEMBERS_DOMAIN
-Administrator login:             $ADMIN_USERNAME (the password you chose in the install script)
+Super admin console:             https://$ADMIN_DOMAIN/platform/
+$CHURCH_NAME also opens at:      https://$ADMIN_DOMAIN/church/$CHURCH_SLUG/
+Administrator login:             $ADMIN_USERNAME (the password you chose in the install script),
+                                 for the church and for the super admin console
 
 In the apps, enter $ADMIN_DOMAIN (Windows app) or $MEMBERS_DOMAIN (Android app).
 Settings: $APP_DIR/.env   Backups: $BACKUP_DIR   Log: /var/log/ecclesia-install.log
