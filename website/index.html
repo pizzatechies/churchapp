@@ -33,6 +33,7 @@
       <a href="#demo">Demo</a>
       <a href="#apps">Apps</a>
       <a href="#pricing">Pricing</a>
+      <a href="#hosting">Hosting</a>
       <a href="#faq">FAQ</a>
       <a href="#sign-in" data-sign-in hidden>Sign in</a>
       <a class="btn btn-gold btn-sm" href="#get-started">Get started</a>
@@ -229,7 +230,7 @@
       <div class="section-head">
         <p class="kicker">Pricing</p>
         <h2>One simple price for your whole church</h2>
-        <p>Every plan includes both apps on every device, all the accounting and membership features, hosting, updates and daily backups.</p>
+        <p>Every plan includes both apps on every device, all the accounting and membership features, <a href="#hosting">hosting on Amazon Web Services</a>, updates and daily backups.</p>
       </div>
 
       <div class="billing-toggle" role="radiogroup" aria-label="Billing period">
@@ -289,8 +290,44 @@
     </div>
   </section>
 
+  <!-- ============================== hosting ============================== -->
+  <section class="section" id="hosting">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Hosting</p>
+        <h2>Runs on Amazon Web Services</h2>
+        <p>Your church's Ecclesia runs on Amazon Web Services (AWS), one of the world's largest and most reliable clouds. Hosting comes with every plan, so there's nothing to install or look after.</p>
+      </div>
+      <ul class="host-badges" aria-label="Hosting at a glance">
+        <li><i class="bi bi-cloud-check"></i> Amazon Web Services</li>
+        <li><i class="bi bi-lightning-charge"></i> Always on</li>
+        <li><i class="bi bi-shield-lock"></i> HTTPS everywhere</li>
+        <li><i class="bi bi-database-check"></i> Backed up nightly</li>
+      </ul>
+      <div class="trust-grid">
+        <div class="trust"><i class="bi bi-cloud-check"></i><h3>Nothing to install or maintain</h3><p>We run the servers, the database and the updates on AWS. Your office and members just open the apps.</p></div>
+        <div class="trust"><i class="bi bi-lightning-charge"></i><h3>Always on</h3><p>Your Ecclesia never goes to sleep. M-Pesa payments reach the books the moment they're made, day or night, and the apps open straight away.</p></div>
+        <div class="trust"><i class="bi bi-shield-lock"></i><h3>Encrypted connections</h3><p>Every app and every page uses HTTPS, so offerings, payroll and member details are encrypted between your devices and the server.</p></div>
+        <div class="trust"><i class="bi bi-database-check"></i><h3>Backed up every night</h3><p>A copy of every church's records is saved each night and kept for 14 days. You can also download a full backup from Settings at any time.</p></div>
+        <div class="trust"><i class="bi bi-buildings"></i><h3>Each church kept apart</h3><p>Every church has its own records, logins and passwords. No church can see another's, and each church's own web address leads only to its own records.</p></div>
+        <div class="trust"><i class="bi bi-box-arrow-in-down"></i><h3>Moving in is one step</h3><p>Already running Ecclesia somewhere else? We bring every record, login, receipt and sermon across in one step, and everyone keeps their username and password.</p></div>
+      </div>
+      <div class="host-own">
+        <i class="bi bi-server" aria-hidden="true"></i>
+        <div>
+          <h3>Prefer your church's own server?</h3>
+          <p>Ecclesia can also run on your church's own AWS account (a Lightsail server from about USD 7 a month) or on any Ubuntu server. One script installs both apps, the database, HTTPS and nightly backups.</p>
+        </div>
+        <div class="host-own-actions">
+          <a class="btn btn-outline" href="#get-started">Ask us to set it up</a>
+          <a class="host-link" href="https://github.com/pizzatechies/churchapp/blob/main/deploy/AWS.md" target="_blank" rel="noopener">Read the AWS setup guide <i class="bi bi-box-arrow-up-right"></i></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============================== trust ============================== -->
-  <section class="section" id="security">
+  <section class="section section-tint" id="security">
     <div class="wrap">
       <div class="section-head">
         <p class="kicker">Privacy &amp; control</p>
@@ -308,7 +345,7 @@
   </section>
 
   <!-- ============================== FAQ ============================== -->
-  <section class="section section-tint" id="faq">
+  <section class="section" id="faq">
     <div class="wrap wrap-narrow">
       <div class="section-head">
         <p class="kicker">Questions</p>
@@ -334,6 +371,14 @@
         <details>
           <summary>Is the price per member?</summary>
           <p>No. It's one price for the whole church. Member logins for Ecclesia Connect are unlimited on every plan; plans differ by the size of the register, office logins, storage and support.</p>
+        </details>
+        <details>
+          <summary>Where is our church's data kept?</summary>
+          <p>On Amazon Web Services (AWS) servers that we run for you. Connections are encrypted with HTTPS, and the records are backed up every night, with 14 days of copies kept. Each church's records, logins and passwords are kept apart from every other church's. You can download a complete backup of your books from Settings whenever you want.</p>
+        </details>
+        <details>
+          <summary>Can we run Ecclesia on our own server?</summary>
+          <p>Yes. Ecclesia can run on your church's own AWS account or any Ubuntu server, and one script installs everything. <a href="#get-started">Ask us</a> and we'll set it up, or follow the <a href="https://github.com/pizzatechies/churchapp/blob/main/deploy/AWS.md" target="_blank" rel="noopener">step-by-step AWS guide</a>.</p>
         </details>
         <details>
           <summary>Which devices does it run on?</summary>
