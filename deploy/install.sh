@@ -1,8 +1,9 @@
 #!/bin/bash
-# Ecclesia: one-step server setup for Ubuntu 24.04 (Oracle Cloud Always Free, or any VPS).
+# Ecclesia: one-step server setup for Ubuntu 24.04 (Oracle Cloud, AWS Lightsail or EC2, or any VPS).
 #
 # Paste this whole file into "Initialization script" when you create the server
-# (see deploy/ORACLE.md), or run it on a fresh server with:  sudo bash install.sh
+# (see deploy/ORACLE.md), or run it on the server with:  sudo bash install.sh  (see deploy/AWS.md).
+# Running it again is safe: it keeps the records and updates the web addresses if they changed.
 #
 # It installs Docker and Caddy, downloads Ecclesia, starts both apps with their own
 # PostgreSQL database, turns on HTTPS, opens the firewall and schedules nightly backups.
@@ -41,12 +42,16 @@ if ! [[ "$ADMIN_PASSWORD" =~ ^[A-Za-z0-9._!@%+=,:-]{8,}$ ]]; then
   exit 1
 fi
 
-# Small servers (such as Oracle's free 1 GB VM.Standard.E2.1.Micro) get swap space
-# and one worker per app, so the database and both apps fit in memory.
+# Small servers (such as Oracle's free 1 GB VM.Standard.E2.1.Micro, or a 1 or 2 GB
+# Lightsail server) get swap space and fewer workers, so the database and both apps fit.
 MEM_MB=$(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
 WORKERS=3
-if [ "$MEM_MB" -lt 2000 ]; then
+if [ "$MEM_MB" -lt 1500 ]; then
   WORKERS=1
+elif [ "$MEM_MB" -lt 3000 ]; then
+  WORKERS=2
+fi
+if [ "$MEM_MB" -lt 3000 ]; then
   if ! swapon --show=NAME --noheadings | grep -q .; then
     echo "--- Adding 2 GB of swap space (this server has ${MEM_MB} MB of memory)"
     fallocate -l 2G /swapfile
@@ -125,6 +130,14 @@ EOF
     echo "ECCLESIA_DEMO_MODE=1" >> .env
   fi
   umask 022
+else
+  # Run again: keep the settings, but follow a new IP address or your own domain.
+  # Anything added after the first two addresses (such as a church's own domain) is kept.
+  OLD_HOSTS=$(sed -n 's/^ALLOWED_HOSTS=//p' .env | cut -d, -f3-)
+  OLD_ORIGINS=$(sed -n 's/^CSRF_TRUSTED_ORIGINS=//p' .env | cut -d, -f3-)
+  NEW_HOSTS="$ADMIN_DOMAIN,$MEMBERS_DOMAIN${OLD_HOSTS:+,$OLD_HOSTS}"
+  NEW_ORIGINS="https://$ADMIN_DOMAIN,https://$MEMBERS_DOMAIN${OLD_ORIGINS:+,$OLD_ORIGINS}"
+  sed -i "s|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=$NEW_HOSTS|; s|^CSRF_TRUSTED_ORIGINS=.*|CSRF_TRUSTED_ORIGINS=$NEW_ORIGINS|" .env
 fi
 
 echo "--- Building and starting Ecclesia (this takes a few minutes the first time)"

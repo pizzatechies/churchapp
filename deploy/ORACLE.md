@@ -92,7 +92,7 @@ If Ecclesia already runs on Render and you want to keep its records (churches, m
 1. Set up the Oracle server as above and check that it opens.
 2. In Render, open the database (**ecclesia-db**) → **Connect** → **External**, and copy the **External Database URL**. Treat it like a password: don't send it by email or chat.
 3. Log in to the Oracle server (as in *Already created the server* above) and run, with the URL in single quotes:
-   `cd /opt/ecclesia && sudo bash deploy/move-from-render.sh 'postgres://...'`
+   `cd /opt/ecclesia && sudo bash deploy/move-in.sh 'postgres://...'`
 4. When it says **Done**, sign in to the Oracle addresses with the same usernames and passwords as on Render.
 
 The script first saves a copy of what was on the Oracle server in `/opt/ecclesia-backups`, then replaces it with Render's records. The login from `install.sh` also keeps working for the super admin console.
@@ -101,7 +101,11 @@ The script first saves a copy of what was on the Oracle server in `/opt/ecclesia
 
 **M-Pesa:** once the church uses the Oracle addresses, open **Bank accounts** in Ecclesia Admin, open the M-Pesa account's link page and choose **Register again** (with the church's Daraja keys), so Safaricom sends payments to the new address.
 
-Render's free database is deleted 30 days after it was created unless you upgrade it, so move before then.
+Render's free database expires 30 days after it was created. After that, Render keeps it for 14 more days but you can't open it, then deletes it. If yours has expired, upgrade it to a paid plan on Render to open it again. Then move, and delete it on Render afterwards.
+
+## Moving to another server (for example AWS)
+
+To move everything from this Oracle server to a new one, run `cd /opt/ecclesia && sudo git pull && sudo bash deploy/move-out.sh` here. It prints one line to run on the new server. [AWS.md](AWS.md#moving-your-records-to-aws) explains it step by step.
 
 ## Good to know
 

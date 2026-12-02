@@ -229,6 +229,10 @@ The admin container applies database migrations and creates the default accounts
 
 Oracle Cloud's Always Free plan includes a server large enough for Ecclesia. [deploy/ORACLE.md](deploy/ORACLE.md) walks through it: paste [`deploy/install.sh`](deploy/install.sh) in while creating the server and it installs both apps, the database, HTTPS (with free addresses if you have no domain) and nightly backups.
 
+On AWS, [deploy/AWS.md](deploy/AWS.md) does the same on an Amazon Lightsail server (from USD 7 a month), or on EC2.
+
+To move to another server, run [`deploy/move-out.sh`](deploy/move-out.sh) on the old one. It packs every church's records, the uploaded files and the storage, email and M-Pesa settings into a locked package, and prints one line to run on the new server. That line runs [`deploy/move-in.sh`](deploy/move-in.sh). `move-in.sh` also copies records from Render (or any PostgreSQL database) and restores a backup from `/opt/ecclesia-backups`.
+
 ### Option B — managed cloud (Render), free
 
 [`render.yaml`](render.yaml) is a Render Blueprint for the free plan: both apps as free web services with Render's free PostgreSQL database. Render deletes free databases after 30 days unless they are upgraded, so upgrade it before then. [deploy/RENDER.md](deploy/RENDER.md) walks through it. Free services sleep after 15 minutes without visitors and forget local files when they restart, so set the `S3_*` variables to keep uploads in an S3-compatible bucket (Cloudflare R2, AWS S3, DigitalOcean Spaces, Backblaze B2). Until then, administrators see a warning. Files stay private: the apps hand out signed links that expire after an hour. For always-on paid plans with Render's own database, use [`deploy/render-paid.yaml`](deploy/render-paid.yaml).
