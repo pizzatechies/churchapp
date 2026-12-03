@@ -1,4 +1,10 @@
 :root {
+  /* Room for the phone's own bars (status bar and notch at the top, navigation bar at the bottom).
+     The Android app passes their sizes as --safe-area-inset-*; browsers and iPhones use env(). */
+  --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --app-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   /* Royal blue & gold */
   --royal-950: #071541;
   --royal-900: #0b1d51;
@@ -102,7 +108,7 @@ body {
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  padding: 0 0 2rem;
+  padding: var(--app-safe-top) 0 calc(2rem + var(--app-safe-bottom)) var(--app-safe-left);
   z-index: 1040;
 }
 .sidebar-brand {
@@ -145,8 +151,9 @@ body {
   background: var(--app-card-bg);
   border-bottom: 1px solid var(--app-border);
   position: sticky; top: 0; z-index: 1030;
+  padding-top: calc(0.6rem + var(--app-safe-top));
 }
-.content { padding: 1.5rem; max-width: 1500px; width: 100%; }
+.content { padding: 1.5rem 1.5rem calc(1.5rem + var(--app-safe-bottom)); max-width: 1500px; width: 100%; }
 
 .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
 .page-title { font-size: 1.5rem; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
@@ -156,9 +163,14 @@ body {
 @media (max-width: 991.98px) {
   .sidebar { position: fixed; left: -260px; transition: left 0.2s ease; box-shadow: none; }
   .sidebar.show { left: 0; box-shadow: 0 0 40px rgba(0, 0, 0, 0.35); }
-  .content { padding: 1rem; }
-  .topbar { padding: 0.5rem 1rem; }
+  .sidebar { left: calc(-260px - var(--app-safe-left)); }
+  .content { padding: 1rem max(1rem, var(--app-safe-right)) calc(1.25rem + var(--app-safe-bottom)) max(1rem, var(--app-safe-left)); }
+  .topbar { padding: calc(0.5rem + var(--app-safe-top)) max(1rem, var(--app-safe-right)) 0.5rem max(1rem, var(--app-safe-left)); }
 }
+/* Nothing on a page is wider than the phone: long words and addresses break, wide tables scroll in their own box. */
+.content, .portal-main { overflow-wrap: break-word; }
+.content > *, .portal-main > * { min-width: 0; }
+.num.num-wrap { white-space: normal; }
 
 /* ---------- cards & stats ---------- */
 .card { border-color: var(--app-border); background: var(--app-card-bg); border-radius: 0.75rem; }
@@ -226,9 +238,10 @@ tr.row-link { cursor: pointer; }
 .budget-grid th, .budget-grid td { padding: 0.25rem 0.3rem !important; white-space: nowrap; }
 .budget-grid .acct-col { position: sticky; left: 0; background: var(--app-card-bg); z-index: 1; min-width: 220px; }
 
-.dl-grid { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; margin: 0; }
+.dl-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1.25rem; margin: 0; }
 .dl-grid dt { font-weight: 500; color: var(--bs-secondary-color); font-size: 0.85rem; }
-.dl-grid dd { margin: 0; }
+.dl-grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 359.98px) { .dl-grid { grid-template-columns: minmax(0, 1fr); gap: 0 0; } .dl-grid dd { margin-bottom: 0.5rem; } }
 
 .progress { height: 0.55rem; border-radius: 1rem; }
 .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--bs-secondary-color); }
@@ -237,7 +250,8 @@ tr.row-link { cursor: pointer; }
 .chart-box { position: relative; height: 280px; }
 
 /* login */
-.login-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem;
+.login-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(1rem + var(--app-safe-top)) max(1rem, var(--app-safe-right)) calc(1rem + var(--app-safe-bottom)) max(1rem, var(--app-safe-left));
   background: radial-gradient(circle at 20% 15%, #2f5bd3 0%, #10286e 45%, #071541 100%); }
 .login-card { border-top: 4px solid var(--gold-400); }
 .login-footer { color: #c3cdea; font-size: 0.8rem; margin-top: 1.25rem; display: flex; align-items: center; gap: 0.5rem; }
@@ -288,6 +302,7 @@ tr.row-link { cursor: pointer; }
   .card { border: 0; box-shadow: none; }
   .card-body { padding: 0; }
   .page-break { page-break-after: always; break-after: page; }
+  .table-responsive { overflow: visible !important; }
   a { color: inherit; text-decoration: none; }
   .report-table tr.r-grand td { background: none; }
 }

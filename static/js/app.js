@@ -38,6 +38,18 @@
     });
   });
 
+  // Wide tables scroll sideways inside their own box, so the page itself always fits the phone.
+  document.querySelectorAll("main table").forEach(function (table) {
+    for (var el = table.parentElement; el && el !== document.body; el = el.parentElement) {
+      var overflow = getComputedStyle(el).overflowX;
+      if (overflow === "auto" || overflow === "scroll" || overflow === "hidden") return;
+    }
+    var box = document.createElement("div");
+    box.className = "table-responsive";
+    table.parentNode.insertBefore(box, table);
+    box.appendChild(table);
+  });
+
   // Dark mode toggle
   document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {
