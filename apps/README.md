@@ -28,7 +28,7 @@ Two workflows in `.github/workflows/` build everything in the cloud:
 | Workflow | Produces | Run it |
 |---|---|---|
 | **Desktop app** | `Ecclesia-Admin-<version>-win-x64.exe` (and arm64), `…-mac-universal.dmg`, `…-linux-x86_64.AppImage`, `…-linux-amd64.deb` | *Actions → Desktop app → Run workflow*, or push a tag `desktop-v1.0.0` to attach the installers to a GitHub release |
-| **Mobile app** | Android debug APK; with signing secrets also a signed release APK and a Play Store `.aab`; an iOS simulator build that proves the iOS app compiles | *Actions → Mobile app → Run workflow*, or push a tag `mobile-v1.0.0` |
+| **Mobile app** | Android debug APK; with signing secrets also a signed release APK and a Play Store `.aab`; unsigned iPhone `.ipa` files (the general app and the LifeSource Church edition) | *Actions → Mobile app → Run workflow*, or push a tag `mobile-v1.0.0` |
 
 Download the results from the workflow run's *Artifacts* section.
 
@@ -53,6 +53,12 @@ npm run build:android
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`; copy it to a phone to test. `npm run open:android` opens the project in Android Studio.
 
 ### iOS (macOS only)
+
+**Without a Mac:** the *Mobile app* workflow builds unsigned `.ipa` files on GitHub's Macs. Download them from the run's *Artifacts* (`ecclesia-connect-ios-ipa`). An iPhone only installs apps signed by Apple, so to put one on your own iPhone you sign it with your Apple ID. Tools such as [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) do this.
+- With a free Apple ID, the app must be signed again every 7 days.
+- To give the app to the whole church, publish it with an Apple Developer account through TestFlight or the App Store, as below.
+- Until then, iPhone users can add the members app from Safari: open the address, tap **Share**, then **Add to Home Screen**.
+
 
 Requirements: a Mac with Xcode 16+, Node.js 22, and an [Apple Developer account](https://developer.apple.com/programs/) (USD 99/year) to install on real iPhones or publish.
 

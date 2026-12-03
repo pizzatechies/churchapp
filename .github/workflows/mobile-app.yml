@@ -6,8 +6,10 @@
 # Android release signing (otherwise only a debug APK is produced):
 #   ANDROID_KEYSTORE_BASE64     base64 of your .jks upload keystore
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-# iOS: this job checks the app compiles. Signing and App Store upload need an Apple
-# Developer account; open apps/mobile/ios/App/App.xcodeproj in Xcode (see apps/README.md).
+# iOS: builds unsigned iPhone .ipa files: the general app, and the LifeSource Church
+# edition (LIFESOURCE_CONNECT_URL below). An unsigned .ipa can be installed on your own
+# iPhone with a tool that signs it with your Apple ID (Sideloadly, AltStore). Giving it to
+# everyone needs an Apple Developer account: TestFlight or the App Store (see apps/README.md).
 name: Mobile app
 
 on:
@@ -66,6 +68,8 @@ jobs:
 
   ios:
     runs-on: macos-latest
+    env:
+      LIFESOURCE_CONNECT_URL: https://members.lifesourcechurch254.co.ke
     defaults:
       run:
         working-directory: apps/mobile
@@ -77,16 +81,29 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm ci
-      - run: npm run sync
-        env:
-          ECCLESIA_CONNECT_URL: ${{ vars.ECCLESIA_CONNECT_URL }}
-      - name: Build for the iOS simulator (unsigned)
-        working-directory: apps/mobile/ios/App
+      - name: Build the iPhone apps (unsigned .ipa)
         run: |
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p "$RUNNER_TEMP/ipa"
+          build_ipa() {
+            ECCLESIA_CONNECT_URL="$1" npm run sync
+            (cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build)
+            rm -rf "$RUNNER_TEMP/Payload" && mkdir "$RUNNER_TEMP/Payload"
+            cp -R ios/App/build/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/Payload/"
+            (cd "$RUNNER_TEMP" && zip -qry "ipa/$2" Payload)
+            echo "Built $2 ($(du -h "$RUNNER_TEMP/ipa/$2" | cut -f1))"
+          }
+          build_ipa "" "Ecclesia-Connect-$VERSION-unsigned.ipa"
+          build_ipa "$LIFESOURCE_CONNECT_URL" "LifeSource-Ecclesia-Connect-$VERSION-unsigned.ipa"
+      - name: Check the packages
+        run: |
+          for ipa in "$RUNNER_TEMP"/ipa/*.ipa; do
+            unzip -l "$ipa" | grep -E "Payload/[^/]+\.app/(Info.plist|public/config.js)$"
+            unzip -p "$ipa" "Payload/*.app/public/config.js" | grep churchUrl
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: ecclesia-connect-ios-simulator
-          path: apps/mobile/ios/App/build/Build/Products/Release-iphonesimulator/*.app
+          name: ecclesia-connect-ios-ipa
+          path: ${{ runner.temp }}/ipa/*.ipa
