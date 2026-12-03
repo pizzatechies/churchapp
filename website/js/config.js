@@ -19,6 +19,12 @@ window.ECCLESIA_SITE = {
   signIn: {
     admin: "https://admin.lifesourcechurch254.co.ke",
     members: "https://members.lifesourcechurch254.co.ke",
+    // The church's own app builds, which open the addresses above directly. Empty hides them.
+    church: "LifeSource Church",
+    apps: {
+      android: "downloads/LifeSource-Ecclesia-Connect-1.2.0.apk",
+      windows: "",
+    },
   },
 
   // A public demo server (ECCLESIA_DEMO_MODE=1, see the main README). Empty hides the buttons.
@@ -29,7 +35,7 @@ window.ECCLESIA_SITE = {
 
   // Download links. Empty shows "Coming soon".
   downloads: {
-    android: "",    // Google Play listing
+    android: "downloads/Ecclesia-Connect-1.2.0-android.apk",    // or the Google Play listing
     ios: "",        // App Store listing
     windows: "",    // e.g. the GitHub release .exe
     mac: "",

@@ -280,6 +280,8 @@ a.download[href]:hover { background: rgba(255, 255, 255, 0.12); }
 @media (max-width: 480px) {
   .sign-in .download { flex-wrap: wrap; row-gap: 4px; }
   .sign-in .download em { flex-basis: 100%; margin-left: 42px; text-align: left; }
+  .sign-in .download[data-sign-in-download] { flex-wrap: nowrap; }
+  .sign-in .download[data-sign-in-download] em { flex-basis: auto; margin-left: auto; text-align: right; }
 }
 .sign-in { padding-bottom: 1.2rem; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
 .download em i { font-size: 1.1rem; color: #fff; }

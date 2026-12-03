@@ -177,6 +177,18 @@
       a.href = url;
       $("em", a).textContent = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
     });
+    // The church's own app builds, which open the addresses above without asking.
+    var churchApps = signIn.apps || {};
+    var anyChurchApp = false;
+    $$("[data-sign-in-download]").forEach(function (a) {
+      var url = churchApps[a.getAttribute("data-sign-in-download")];
+      if (!url) { a.hidden = true; return; }
+      a.href = url;
+      a.hidden = false;
+      anyChurchApp = true;
+    });
+    $$("[data-sign-in-apps]").forEach(function (el) { el.hidden = !anyChurchApp; });
+    if (signIn.church) $$("[data-sign-in-church]").forEach(function (el) { el.textContent = signIn.church; });
   }
 
   // ------------------------------------------------------------------ downloads
