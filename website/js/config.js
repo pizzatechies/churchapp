@@ -17,8 +17,8 @@ window.ECCLESIA_SITE = {
   // The live Ecclesia apps, for people who already use them ("Sign in" links).
   // Empty hides them.
   signIn: {
-    admin: "https://ecclesia-admin.onrender.com",
-    members: "https://ecclesia-members.onrender.com",
+    admin: "https://admin.lifesourcechurch254.co.ke",
+    members: "https://members.lifesourcechurch254.co.ke",
   },
 
   // A public demo server (ECCLESIA_DEMO_MODE=1, see the main README). Empty hides the buttons.
