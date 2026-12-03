@@ -32,6 +32,7 @@ from .forms import (
     PlanFormSet,
     TeamMemberForm,
 )
+from .hosts import refresh as refresh_hosts
 from .models import Announcement, Church, Domain, Payment, Plan, PlatformProfile, SupportSession
 from .security import LockoutMixin, PlatformPasswordResetForm, client_ip, reset_allowed
 
@@ -52,11 +53,22 @@ def platform_admin_required(view):
 def app_addresses(request, church):
     admin = settings.ADMIN_APP_URL or request.build_absolute_uri("/").rstrip("/")
     members = settings.MEMBERS_APP_URL
-    if not members and "-admin." in admin:
-        members = admin.replace("-admin.", "-members.")
+    if not members:
+        scheme, _, host = admin.partition("://")
+        if "-admin." in host:
+            members = admin.replace("-admin.", "-members.", 1)
+        elif host.startswith("admin."):
+            members = f"{scheme}://members.{host.removeprefix('admin.')}"
     path = f"/{settings.CHURCH_URL_PREFIX}/{church.slug}/"
-    return {"admin": admin + path, "members": (members + path) if members else "",
-            "domains": list(church.domains.values_list("domain", flat=True))}
+    addresses = {"admin": admin + path, "members": (members + path) if members else "",
+                 "domains": list(church.domains.values_list("domain", flat=True))}
+    # The church's own working addresses are the ones its people should use.
+    replaced = set()
+    for domain in church.domains.filter(status=Domain.ACTIVE):
+        if domain.app not in replaced:
+            addresses[domain.app] = domain.url + "/"
+            replaced.add(domain.app)
+    return addresses
 
 
 # ------------------------------------------------------------- signing in
@@ -233,6 +245,7 @@ def church_detail(request, pk):
         "support_sessions": church.support_sessions.select_related("platform_user")[:8],
         "payments": church.payments.select_related("recorded_by")[:24], "payment_form": PaymentForm(church=church),
         "domain_form": DomainForm(), "usage": church.usage or {},
+        "domains": church.domains.all(), "domain_blocker": domain_blocker(church), "server_ip": settings.SERVER_IP,
     })
 
 
@@ -301,22 +314,41 @@ def church_reset_admin(request, pk):
 def church_domain(request, pk):
     church = get_object_or_404(Church.objects.select_related("plan"), pk=pk)
     if request.POST.get("remove"):
-        Domain.objects.filter(tenant=church, pk=request.POST["remove"]).delete()
-        messages.success(request, "Web address removed.")
+        domain = Domain.objects.filter(tenant=church, pk=request.POST["remove"]).first()
+        if domain:
+            domain.delete()
+            refresh_hosts()
+            messages.success(request, f"{domain.domain} was removed. It stops opening {church.name} within a few minutes.")
         return redirect("platform:church_detail", pk=pk)
-    if not church.plan.custom_domains:
-        messages.error(request, f"Own web addresses are part of the Kingdom plan. {church.name} is on {church.plan.name}.")
+    problem = domain_blocker(church)
+    if problem:
+        messages.error(request, problem)
         return redirect("platform:church_detail", pk=pk)
     form = DomainForm(request.POST)
     if form.is_valid():
-        if Domain.objects.filter(domain=form.cleaned_data["domain"]).exists():
-            messages.error(request, "That web address is already in use.")
-        else:
-            Domain.objects.create(tenant=church, domain=form.cleaned_data["domain"], is_primary=not church.domains.exists())
-            messages.success(request, "Web address added. Also add it to ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS on the server.")
+        domain = form.save(commit=False)
+        domain.tenant = church
+        domain.is_primary = not church.domains.exists()
+        domain.save()
+        refresh_hosts()
+        messages.success(request, f"{domain.domain} was added. Ask {church.name} to add this DNS record where its domain "
+                                  f"is managed: type A, pointing to {settings.SERVER_IP or 'this server’s IP address'}. "
+                                  "HTTPS is set up by itself a few minutes after the record works.")
     else:
-        messages.error(request, "Enter a web address such as members.yourchurch.org.")
+        messages.error(request, " ".join(error for errors in form.errors.values() for error in errors))
     return redirect("platform:church_detail", pk=pk)
+
+
+def domain_blocker(church):
+    """Why this church can't have an own web address added now, or None."""
+    if not church.plan.custom_domains:
+        with_domains = ", ".join(Plan.objects.filter(is_active=True, custom_domains=True).values_list("name", flat=True))
+        return (f"Own web addresses aren't part of the {church.plan.name} plan"
+                + (f" (they come with {with_domains})" if with_domains else "") + ". Change the church's plan first.")
+    if church.status != Church.ACTIVE:
+        return (f"{church.name} hasn't subscribed yet ({church.get_status_display().lower()}). "
+                "Record its payment first, then add its own web address.")
+    return None
 
 
 # ------------------------------------------------- acting in a church

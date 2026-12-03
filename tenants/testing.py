@@ -5,6 +5,15 @@ from django.test.runner import DiscoverRunner
 
 
 class ChurchTestRunner(DiscoverRunner):
+    def setup_test_environment(self, **kwargs):
+        super().setup_test_environment(**kwargs)
+        # Django adds "testserver" by copying ALLOWED_HOSTS into a plain list; keep own addresses working.
+        from django.conf import settings
+
+        from tenants.hosts import ChurchHosts
+
+        settings.ALLOWED_HOSTS = ChurchHosts(settings.ALLOWED_HOSTS)
+
     def setup_databases(self, **kwargs):
         config = super().setup_databases(**kwargs)
         from tenants.models import Church, Plan

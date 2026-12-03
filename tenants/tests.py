@@ -282,3 +282,110 @@ class ErrorPageTests(ChurchTestCase):
         with override_settings(ROOT_URLCONF="config.urls_portal", PUBLIC_SCHEMA_URLCONF="config.urls_portal_public"):
             for path in ["/platform/nope/", "/church/test/settings/users/"]:
                 self.assertEqual(self.client.get(path).status_code, 404, path)
+
+
+class ChurchDomainTests(ChurchTestCase):
+    """A subscribed church's own web address: added in the console, then served and secured automatically."""
+
+    def setUp(self):
+        from tenants import hosts
+
+        hosts.refresh()
+        self.addCleanup(hosts.refresh)
+        make_super_admin()
+        connection.set_schema_to_public()
+        self.church = Church.objects.get(slug="test")
+        self.url = f"/platform/churches/{self.church.pk}/domain/"
+        self.client.post("/platform/login/", {"username": "owner", "password": PLATFORM_PASSWORD})
+
+    def add(self, domain, app="admin"):
+        return self.client.post(self.url, {"domain": domain, "app": app}, follow=True)
+
+    def test_only_subscribed_churches_on_a_plan_with_own_addresses(self):
+        from .models import Domain
+
+        Church.objects.filter(pk=self.church.pk).update(plan=Plan.objects.get(code="harvest"))
+        self.assertContains(self.add("members.testchurch.org"), "aren&#x27;t part of the Harvest plan")
+        Church.objects.filter(pk=self.church.pk).update(plan=Plan.objects.get(code="kingdom"), status=Church.TRIAL)
+        self.assertContains(self.add("members.testchurch.org"), "hasn&#x27;t subscribed yet")
+        self.assertFalse(Domain.objects.exists())
+
+        Church.objects.filter(pk=self.church.pk).update(status=Church.ACTIVE)
+        with override_settings(SERVER_IP="203.0.113.5"):
+            page = self.add("https://Members.TestChurch.org/welcome", app="members")
+        self.assertContains(page, "members.testchurch.org was added")
+        self.assertContains(page, "pointing to 203.0.113.5")
+        domain = Domain.objects.get()
+        self.assertEqual((domain.domain, domain.app, domain.status, domain.tenant), ("members.testchurch.org", "members", "dns", self.church))
+        self.assertContains(page, "Waiting for DNS")
+
+    def test_addresses_that_cant_be_a_churchs_own(self):
+        from .models import Domain
+
+        for typed, error in [("203.0.113.5", "not an IP address"), ("admin.13-50-87-110.sslip.io", "free address"),
+                             ("testserver", "Enter a web address"), ("not a domain", "Enter a web address")]:
+            self.assertContains(self.add(typed), error, msg_prefix=typed)
+        self.add("office.testchurch.org")
+        self.assertContains(self.add("OFFICE.testchurch.org"), "already in use")
+        self.assertEqual(Domain.objects.count(), 1)
+
+    def test_own_address_opens_only_its_church(self):
+        from .hosts import refresh
+        from .models import Domain
+
+        Domain.objects.create(domain="office.testchurch.org", app=Domain.ADMIN, tenant=self.church)
+        Domain.objects.create(domain="members.testchurch.org", app=Domain.MEMBERS, tenant=self.church)
+        refresh()
+        self.client.logout()
+        page = self.client.get("/accounts/login/", HTTP_HOST="office.testchurch.org")
+        self.assertEqual((page.status_code, page.wsgi_request.church), (200, self.church))
+        self.assertNotContains(page, "Ecclesia super admin")  # the console isn't on a church's own address
+        # An address nobody added, and a members address sent to the office app, are refused.
+        self.assertEqual(self.client.get("/accounts/login/", HTTP_HOST="evil.example.org").status_code, 400)
+        self.assertEqual(self.client.get("/accounts/login/", HTTP_HOST="members.testchurch.org").status_code, 400)
+        # The church's own address never reaches the platform console or another church's pages.
+        self.assertEqual(self.client.get("/platform/login/", HTTP_HOST="office.testchurch.org").status_code, 404)
+        self.assertEqual(self.client.get("/church/test/accounts/login/", HTTP_HOST="office.testchurch.org").status_code, 404)
+        with override_settings(APP_NAME="Ecclesia Connect", ROOT_URLCONF="config.urls_portal",
+                               PUBLIC_SCHEMA_URLCONF="config.urls_portal_public"):
+            refresh()
+            self.assertEqual(self.client.get("/healthz/", HTTP_HOST="members.testchurch.org").status_code, 200)
+            self.assertEqual(self.client.get("/healthz/", HTTP_HOST="office.testchurch.org").status_code, 400)
+
+    def test_server_job_checks_dns_and_writes_the_web_server_settings(self):
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from .models import Domain
+
+        for name, app in [("members.testchurch.org", Domain.MEMBERS), ("office.testchurch.org", Domain.ADMIN),
+                          ("elsewhere.testchurch.org", Domain.MEMBERS), ("v6.testchurch.org", Domain.MEMBERS)]:
+            Domain.objects.create(domain=name, app=app, tenant=self.church)
+        dns = {"members.testchurch.org": ({"203.0.113.5"}, set()), "office.testchurch.org": ({"203.0.113.5"}, set()),
+               "elsewhere.testchurch.org": ({"198.51.100.9"}, set()), "v6.testchurch.org": ({"203.0.113.5"}, {"2001:db8::1"})}
+        out = StringIO()
+        with mock.patch("tenants.management.commands.church_domains.addresses_of", side_effect=lambda host: dns[host]):
+            call_command("church_domains", "--caddy", "--server-ip", "203.0.113.5", "--active", "members.testchurch.org",
+                         stdout=out, stderr=StringIO())
+        caddy = out.getvalue()
+        self.assertIn("members.testchurch.org {\n\tencode gzip\n\treverse_proxy 127.0.0.1:8001\n}", caddy)
+        self.assertIn("office.testchurch.org {\n\tencode gzip\n\treverse_proxy 127.0.0.1:8000\n}", caddy)
+        self.assertNotIn("elsewhere.testchurch.org {", caddy)
+        self.assertNotIn("v6.testchurch.org {", caddy)
+        status = {d.domain: (d.status, d.status_note) for d in Domain.objects.all()}
+        self.assertEqual(status["members.testchurch.org"][0], Domain.ACTIVE)
+        self.assertEqual(status["office.testchurch.org"][0], Domain.STARTING)
+        self.assertEqual(status["elsewhere.testchurch.org"], (Domain.WAITING_DNS, "Points to 198.51.100.9, not 203.0.113.5."))
+        self.assertIn("IPv6 (AAAA) record", status["v6.testchurch.org"][1])
+        self.assertTrue(all(d.checked_at for d in Domain.objects.all()))
+
+        # Its people are shown the church's own working address, in the console and in the church's Subscription page.
+        page = self.client.get(f"/platform/churches/{self.church.pk}/")
+        self.assertContains(page, 'href="https://members.testchurch.org/"')
+        connection.set_tenant(self.church)
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("subscription"))
+        self.assertContains(page, "members.testchurch.org")
+        self.assertContains(page, "Waiting for DNS")

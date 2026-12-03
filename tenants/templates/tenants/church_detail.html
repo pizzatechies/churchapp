@@ -109,12 +109,39 @@
     <div class="card mb-3"><div class="card-header">Addresses</div><div class="card-body small">
       <div class="mb-2"><div class="text-body-secondary">Staff app</div><a href="{{ addresses.admin }}" target="_blank" rel="noopener" class="text-break">{{ addresses.admin }}</a></div>
       {% if addresses.members %}<div class="mb-2"><div class="text-body-secondary">Members app</div><a href="{{ addresses.members }}" target="_blank" rel="noopener" class="text-break">{{ addresses.members }}</a></div>{% endif %}
-      {% for d in church.domains.all %}
-      <form method="post" action="{% url 'platform:church_domain' church.pk %}" class="d-flex justify-content-between align-items-center">{% csrf_token %}<span><i class="bi bi-globe"></i> {{ d.domain }}</span><button class="btn btn-sm btn-link text-danger p-0" name="remove" value="{{ d.pk }}">Remove</button></form>
+      <hr class="my-2">
+      <div class="fw-semibold mb-1">Own web addresses</div>
+      {% for d in domains %}
+      <div class="border rounded p-2 mb-2">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="text-break">
+            <i class="bi bi-globe"></i> {% if d.status == "active" %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.domain }}</a>{% else %}{{ d.domain }}{% endif %}
+            <div class="text-body-secondary">{{ d.get_app_display }}</div>
+          </div>
+          <form method="post" action="{% url 'platform:church_domain' church.pk %}" data-confirm="Remove {{ d.domain }}? It stops opening {{ church.name }}.">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0" name="remove" value="{{ d.pk }}">Remove</button></form>
+        </div>
+        <div class="mt-1">
+          {% if d.status == "active" %}<span class="badge text-bg-success"><i class="bi bi-check-circle"></i> Active</span>
+          {% elif d.status == "https" %}<span class="badge text-bg-info"><i class="bi bi-hourglass-split"></i> Setting up HTTPS</span>
+          {% else %}<span class="badge text-bg-warning"><i class="bi bi-hourglass"></i> Waiting for DNS</span>{% endif %}
+          {% if d.status_note %}<span class="text-body-secondary">{{ d.status_note }}</span>{% endif %}
+        </div>
+        {% if d.status != "active" %}
+        <div class="text-body-secondary mt-1">DNS record for the church to add: <strong>A</strong> · <code>{{ d.domain }}</code> → <code>{{ server_ip|default:"this server's IP address" }}</code></div>
+        {% endif %}
+        <div class="text-body-secondary">{% if d.checked_at %}Last checked {{ d.checked_at|date:"j M, H:i" }}{% else %}Not checked yet: the server checks every few minutes{% endif %}</div>
+      </div>
+      {% empty %}
+      <p class="text-body-secondary mb-2">None yet. The church's members can then open Ecclesia at an address on its own domain, such as members.{{ church.slug }}.org.</p>
       {% endfor %}
-      {% if church.plan.custom_domains %}
-      <form method="post" action="{% url 'platform:church_domain' church.pk %}" class="input-group input-group-sm mt-2">{% csrf_token %}{{ domain_form.domain }}<button class="btn btn-outline-primary">Add</button></form>
-      <div class="form-text">Own web address, e.g. members.yourchurch.org</div>
+      {% if domain_blocker %}
+      <div class="text-body-secondary"><i class="bi bi-info-circle"></i> {{ domain_blocker }}</div>
+      {% else %}
+      <form method="post" action="{% url 'platform:church_domain' church.pk %}" class="mt-1">{% csrf_token %}
+        <div class="mb-1">{{ domain_form.domain }}</div>
+        <div class="input-group input-group-sm">{{ domain_form.app }}<button class="btn btn-outline-primary">Add address</button></div>
+        <div class="form-text">The church points the address at {{ server_ip|default:"this server's IP address" }} (an A record). HTTPS is set up by itself once it works.</div>
+      </form>
       {% endif %}
     </div></div>
 

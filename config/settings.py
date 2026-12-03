@@ -83,6 +83,8 @@ PUBLIC_SCHEMA_URLCONF = "config.urls_platform"
 # Where each app is reached, for the links the platform console shows. Optional.
 ADMIN_APP_URL = os.environ.get("ADMIN_APP_URL", "").rstrip("/")
 MEMBERS_APP_URL = os.environ.get("MEMBERS_APP_URL", "").rstrip("/")
+# This server's public IP address: churches point their own web addresses here (set by deploy/install.sh).
+SERVER_IP = os.environ.get("SERVER_IP", "").strip()
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

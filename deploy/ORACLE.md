@@ -107,6 +107,18 @@ Render's free database expires 30 days after it was created. After that, Render 
 
 To move everything from this Oracle server to a new one, run `cd /opt/ecclesia && sudo git pull && sudo bash deploy/move-out.sh` here. It prints one line to run on the new server. [AWS.md](AWS.md#moving-your-records-to-aws) explains it step by step.
 
+## Churches' own web addresses
+
+Churches on a plan with own web addresses (such as Kingdom) can open Ecclesia at an address on their own domain, for example `members.gracechapel.org`, once they have subscribed.
+
+1. In the super admin console, open the church, and under **Addresses** type the address. Choose whether it opens the **Members app** or the **Office app**, then click **Add address**.
+2. The church adds one DNS record where its domain is managed: type **A**, name `members` (or whatever they chose), pointing to this server's IP. The console shows the IP.
+3. Within a few minutes of the record working, the server sets up HTTPS by itself. The address then shows **Active** in the console and on the church's *Subscription* page.
+
+If it stays on **Waiting for DNS**, the console says what's wrong (for example "Points to 185.187.170.215": the record points somewhere else). To see the server's last check: `sudo cat /var/log/ecclesia-domains.log`.
+
+A server set up before this feature needs `sudo bash install.sh` run once more, to install the job that does step 3.
+
 ## Good to know
 
 - **Backups:** the server saves a copy of the database every night at 02:30 and keeps 14 days of them in `/opt/ecclesia-backups`. Also download a backup from *Settings → Backup* now and then and keep it somewhere else.

@@ -3,7 +3,7 @@ Finding the church a request is for, and switching the database to its schema.
 
     <app>/church/<slug>/...   that church (the normal address for every church)
     <app>/platform/...        the platform console (admin app only), in the shared schema
-    own domain                a church's own web address, Kingdom plan (Domain table)
+    own domain                a church's own web address for this app (Domain table): always that church
     <app>/...                 the church marked "served at the main addresses", if any,
                               otherwise a "find your church" page
 
@@ -29,6 +29,7 @@ from django.utils.cache import patch_vary_headers
 from django.utils.http import http_date
 from django_tenants.utils import get_public_schema_name
 
+from .hosts import current_app, own_hosts
 from .models import Church, Domain
 
 SEEN_EVERY = timedelta(minutes=10)
@@ -74,7 +75,15 @@ class ChurchMiddleware:
         path = request.path_info
         church = None
         match = self.prefix_re.match(path)
-        if match:
+        host = request.get_host().split(":")[0].lower()
+        own = None
+        if host in own_hosts():
+            own = Domain.objects.select_related("tenant", "tenant__plan").filter(domain=host, app=current_app()).first()
+        request.own_domain = own
+        if own is not None:
+            # A church's own address only ever opens that church: no /church/<other>/ and no platform console.
+            church = own.tenant
+        elif match:
             church = Church.objects.select_related("plan").filter(slug=match.group(1)).first()
             if church is None:
                 self.public(request)
@@ -89,9 +98,7 @@ class ChurchMiddleware:
         elif path == "/platform" or path.startswith("/platform/"):
             return self.public(request)
         else:
-            host = request.get_host().split(":")[0].lower()
-            domain = Domain.objects.select_related("tenant", "tenant__plan").filter(domain=host).first()
-            church = domain.tenant if domain else Church.objects.select_related("plan").filter(is_default=True).first()
+            church = Church.objects.select_related("plan").filter(is_default=True).first()
             if church is None:
                 return self.public(request)
 

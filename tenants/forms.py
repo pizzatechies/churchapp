@@ -81,11 +81,21 @@ class PaymentForm(StyledModelForm):
 class DomainForm(StyledModelForm):
     class Meta:
         model = Domain
-        fields = ["domain"]
-        help_texts = {"domain": "e.g. members.yourchurch.org. Point its DNS at this server first."}
+        fields = ["domain", "app"]
+        labels = {"domain": "Web address", "app": "Opens"}
+        widgets = {"domain": forms.TextInput(attrs={"placeholder": "members.yourchurch.org", "autocapitalize": "none",
+                                                    "spellcheck": "false"})}
 
     def clean_domain(self):
-        return self.cleaned_data["domain"].strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+        from .hosts import normalize, problem_with
+
+        domain = normalize(self.cleaned_data["domain"])
+        problem = problem_with(domain)
+        if problem:
+            raise forms.ValidationError(problem)
+        if Domain.objects.filter(domain=domain).exists():
+            raise forms.ValidationError("That web address is already in use.")
+        return domain
 
 
 class PlanForm(StyledModelForm):

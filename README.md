@@ -113,6 +113,14 @@ One Ecclesia server hosts many churches. **Each church has its own PostgreSQL sc
 
 **Plan limits** are enforced where records are added: members (Seed 300, Harvest 1,000) and staff logins (Seed 5, Harvest 15); Kingdom is unlimited and can add the church's own web addresses. Edit prices and limits under *Plans*.
 
+**A church's own web addresses** (plans with *own web addresses*, such as Kingdom, once the church has subscribed). How it works:
+- **Adding one:** on the church's page, under *Addresses*, the super admin adds an address on the church's own domain and picks which app it opens: the members app (for example `members.gracechapel.org`) or the office app (for example `office.gracechapel.org`).
+- **The church's part:** it adds one DNS record where its domain is managed: type **A**, pointing to the server's IP (`SERVER_IP`, shown on the page).
+- **The server's part:** every 2 minutes, `/usr/local/bin/ecclesia-domains` (set up by `deploy/install.sh`) runs `manage.py church_domains`. It checks that each address points here, adds those that do to Caddy, and Caddy gets the HTTPS certificate by itself.
+- **Status:** the console and the church's *Subscription* page show *Waiting for DNS*, *Setting up HTTPS* or *Active*, with what to fix.
+- **What the address opens:** only that church, never another church or the platform console. The app accepts it without any change to `ALLOWED_HOSTS` or a restart.
+- **Other servers:** on a server not set up with `install.sh`, run `manage.py church_domains --caddy --server-ip <IP>` yourself and serve the addresses it prints.
+
 **The first super admin** is created on start from `PLATFORM_ADMIN_USERNAME` / `PLATFORM_ADMIN_PASSWORD` / `PLATFORM_ADMIN_EMAIL` (or, if those aren't set, the `ADMIN_*` values). Add more under *Team*.
 
 **Upgrading a single-church server:** on the first start of this version, the existing church is moved, in one transaction, into its own schema (`/church/<name>/`) and marked as served at the main addresses, so nothing changes for its staff, members or apps.

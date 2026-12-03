@@ -100,6 +100,18 @@ Uploaded files on Render are kept in your file storage (such as Cloudflare R2), 
 - **Your own domain:** point it at the static IP, put it in `ADMIN_DOMAIN` and `MEMBERS_DOMAIN` in `install.sh`, and run `sudo bash install.sh` again.
 - **The old server:** keep it for a week in case anything was missed, then delete it. On Oracle: **Instances** → `ecclesia` → **Terminate**.
 
+## Churches' own web addresses
+
+Churches on a plan with own web addresses (such as Kingdom) can open Ecclesia at an address on their own domain, for example `members.gracechapel.org`, once they have subscribed.
+
+1. In the super admin console, open the church, and under **Addresses** type the address. Choose whether it opens the **Members app** or the **Office app**, then click **Add address**.
+2. The church adds one DNS record where its domain is managed: type **A**, name `members` (or whatever they chose), pointing to this server's IP. The console shows the IP.
+3. Within a few minutes of the record working, the server sets up HTTPS by itself. The address then shows **Active** in the console and on the church's *Subscription* page.
+
+If it stays on **Waiting for DNS**, the console says what's wrong (for example "Points to 185.187.170.215": the record points somewhere else). To see the server's last check: `sudo cat /var/log/ecclesia-domains.log`.
+
+A server set up before this feature needs `sudo bash install.sh` run once more, to install the job that does step 3.
+
 ## Good to know
 
 - **Budget alert:** in the AWS console, open **Billing and Cost Management** → **Budgets** → **Create budget** → **Monthly cost budget**. Set, say, USD 15, so AWS emails you if the bill goes higher than expected.

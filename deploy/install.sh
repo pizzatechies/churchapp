@@ -139,6 +139,11 @@ else
   NEW_ORIGINS="https://$ADMIN_DOMAIN,https://$MEMBERS_DOMAIN${OLD_ORIGINS:+,$OLD_ORIGINS}"
   sed -i "s|^ALLOWED_HOSTS=.*|ALLOWED_HOSTS=$NEW_HOSTS|; s|^CSRF_TRUSTED_ORIGINS=.*|CSRF_TRUSTED_ORIGINS=$NEW_ORIGINS|" .env
 fi
+# The server's IP and main addresses: the console shows them, and churches point their own addresses at the IP.
+set_env() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+set_env SERVER_IP "$IP"
+set_env ADMIN_APP_URL "https://$ADMIN_DOMAIN"
+set_env MEMBERS_APP_URL "https://$MEMBERS_DOMAIN"
 
 echo "--- Building and starting Ecclesia (this takes a few minutes the first time)"
 docker compose up -d --build
@@ -157,6 +162,9 @@ if [ "$FIRST_INSTALL" = "yes" ] && [ "$DEMO" != "yes" ]; then
 fi
 
 echo "--- Turning on HTTPS"
+# Churches' own web addresses (added in the super admin console) are kept in their own file.
+DOMAINS_CONF=/etc/caddy/ecclesia-domains.caddy
+[ -f "$DOMAINS_CONF" ] || echo "# Churches' own web addresses. Written by /usr/local/bin/ecclesia-domains." > "$DOMAINS_CONF"
 cat > /etc/caddy/Caddyfile <<EOF
 $ADMIN_DOMAIN {
 	encode gzip
@@ -174,9 +182,49 @@ Office app (Ecclesia Admin):    https://$ADMIN_DOMAIN
 Members app (Ecclesia Connect): https://$MEMBERS_DOMAIN
 " 200
 }
+
+import $DOMAINS_CONF
 EOF
 systemctl enable caddy
 systemctl restart caddy
+
+echo "--- Setting up churches' own web addresses"
+# Every 2 minutes: check the own addresses added in the console, then let Caddy serve
+# (and get HTTPS certificates for) those whose DNS points here.
+cat > /usr/local/bin/ecclesia-domains <<'SCRIPT'
+#!/bin/bash
+# Keeps churches' own web addresses (added in the super admin console) working over HTTPS.
+# cron runs it every 2 minutes (/etc/cron.d/ecclesia); it's safe to run by hand.
+# What it found: /var/log/ecclesia-domains.log
+set -uo pipefail
+APP_DIR=/opt/ecclesia
+CONF=/etc/caddy/ecclesia-domains.caddy
+LOG=/var/log/ecclesia-domains.log
+cd "$APP_DIR" || exit 0
+IP=$(sed -n 's/^SERVER_IP=//p' .env)
+# Addresses Caddy already serves that answer over HTTPS.
+ACTIVE=""
+for d in $(sed -n 's/^\([a-z0-9.-]*\) {$/\1/p' "$CONF" 2>/dev/null); do
+  if curl -fsS -o /dev/null --max-time 10 --resolve "$d:443:127.0.0.1" "https://$d/healthz/" 2>/dev/null; then
+    ACTIVE="$ACTIVE,$d"
+  fi
+done
+NEW=$(mktemp)
+OLD=$(mktemp)
+trap 'rm -f "$NEW" "$OLD"' EXIT
+docker compose exec -T admin python manage.py church_domains --caddy --server-ip "$IP" --active "${ACTIVE#,}" > "$NEW" 2> "$LOG" || exit 0
+[ -s "$NEW" ] || exit 0
+cmp -s "$NEW" "$CONF" && exit 0
+cp "$CONF" "$OLD" 2>/dev/null || true
+install -m 644 "$NEW" "$CONF"
+if ! { caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; }; then
+  install -m 644 "$OLD" "$CONF"
+  systemctl reload caddy || true
+  echo "$(date -u): Caddy refused the new settings, so the previous ones were kept." >> "$LOG"
+fi
+SCRIPT
+chmod 755 /usr/local/bin/ecclesia-domains
+/usr/local/bin/ecclesia-domains || true
 
 echo "--- Scheduling nightly backups"
 mkdir -p "$BACKUP_DIR"
@@ -184,6 +232,8 @@ chmod 700 "$BACKUP_DIR"
 cat > /etc/cron.d/ecclesia <<EOF
 # Nightly database backup, kept for 14 days.
 30 2 * * * root cd $APP_DIR && docker compose exec -T db pg_dump -U ecclesia ecclesia | gzip > $BACKUP_DIR/ecclesia-\$(date +\%F).sql.gz && find $BACKUP_DIR -name '*.sql.gz' -mtime +14 -delete
+# Churches' own web addresses: check them and keep their HTTPS working.
+*/2 * * * * root /usr/local/bin/ecclesia-domains > /dev/null 2>&1
 EOF
 if [ "$DEMO" = "yes" ]; then
   echo "0 3 * * * root cd $APP_DIR && docker compose exec -T admin python manage.py reset_demo > /dev/null" >> /etc/cron.d/ecclesia

@@ -160,10 +160,36 @@ class Church(TenantMixin):
 
 
 class Domain(DomainMixin):
-    """Optional own web address for a church (Kingdom plan), e.g. members.yourchurch.org."""
+    """A church's own web address for one of the two apps, e.g. members.yourchurch.org.
+
+    Added in the platform console for churches whose plan includes own addresses. The
+    server's `church_domains` job checks that the address points here and sets up HTTPS.
+    """
+
+    MEMBERS = "members"
+    ADMIN = "admin"
+    APP_CHOICES = [(MEMBERS, "Members app (Ecclesia Connect)"), (ADMIN, "Office app (Ecclesia Admin)")]
+
+    WAITING_DNS = "dns"
+    STARTING = "https"
+    ACTIVE = "active"
+    STATUS_CHOICES = [(WAITING_DNS, "Waiting for DNS"), (STARTING, "Setting up HTTPS"), (ACTIVE, "Active")]
+
+    app = models.CharField(max_length=10, choices=APP_CHOICES, default=MEMBERS)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=WAITING_DNS)
+    status_note = models.CharField(max_length=200, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    added_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["domain"]
+
+    def __str__(self):
+        return self.domain
+
+    @property
+    def url(self):
+        return f"https://{self.domain}"
 
 
 class Payment(models.Model):

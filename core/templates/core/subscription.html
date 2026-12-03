@@ -23,6 +23,18 @@
         {% if account.status == 'trial' and not account.paid_until %}<dt>Free trial ends</dt><dd>{{ account.trial_ends|date:"j F Y"|default:"—" }}</dd>{% endif %}
         <dt>Paid up to</dt><dd>{% if account.paid_until %}{{ account.paid_until|date:"j F Y" }}{% else %}Not paid yet{% endif %}{% if state.0 == 'overdue' %} <span class="text-negative">· {{ account.days_overdue }} day{{ account.days_overdue|pluralize }} overdue</span>{% endif %}</dd>
         <dt>Web address name</dt><dd><code>/church/{{ account.slug }}/</code></dd>
+        <dt>Own web addresses</dt><dd>
+          {% for d in own_domains %}
+          <div>{% if d.status == 'active' %}<a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.domain }}</a>{% else %}{{ d.domain }}{% endif %}
+            <span class="small text-body-secondary">· {{ d.get_app_display }} ·</span>
+            {% if d.status == 'active' %}<span class="badge text-bg-success">Active</span>{% elif d.status == 'https' %}<span class="badge text-bg-info">Setting up HTTPS</span>{% else %}<span class="badge text-bg-warning">Waiting for DNS</span>{% endif %}
+            {% if d.status != 'active' %}<div class="small text-body-secondary">Add a DNS record where your domain is managed: type <strong>A</strong>, name <code>{{ d.domain }}</code>, value <code>{{ server_ip|default:"(ask Pizza Technologies for the IP)" }}</code>.{% if d.status_note %} {{ d.status_note }}{% endif %}</div>{% endif %}
+          </div>
+          {% empty %}
+          {% if account.plan.custom_domains %}<span class="text-body-secondary">Your plan includes them, e.g. members.yourchurch.org. Contact us to set one up.</span>
+          {% else %}<span class="text-body-secondary">Part of plans with own addresses, such as Kingdom.</span>{% endif %}
+          {% endfor %}
+        </dd>
         <dt>Support</dt><dd>{{ account.plan.support }}</dd>
       </dl>
     </div></div>

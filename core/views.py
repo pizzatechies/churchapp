@@ -138,6 +138,7 @@ def subscription(request):
     return render(request, "core/subscription.html", {
         "account": church, "state": church.state, "limits": limits(church), "payments": church.payments.all()[:12],
         "support_visits": support_visits(church),
+        "own_domains": church.domains.all(), "server_ip": settings.SERVER_IP,
     })
 
 
