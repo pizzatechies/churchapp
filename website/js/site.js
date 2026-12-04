@@ -200,6 +200,21 @@
       a.href = url;
       a.rel = "noopener";
       badge.innerHTML = "<i class=\"bi bi-download\"></i>";
+    } else if (a.hasAttribute("data-ios-steps-toggle")) {
+      // No App Store listing yet: every iPhone can add the members app from Safari.
+      var steps = document.getElementById("ios-steps");
+      $("[data-ios-label]", a).textContent = "Add to Home Screen";
+      badge.innerHTML = "How <i class=\"bi bi-chevron-down\"></i>";
+      a.href = "#ios-steps";
+      a.setAttribute("aria-controls", "ios-steps");
+      a.setAttribute("aria-expanded", "false");
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var open = steps.hidden;
+        steps.hidden = !open;
+        a.setAttribute("aria-expanded", String(open));
+        badge.innerHTML = open ? "Hide <i class=\"bi bi-chevron-up\"></i>" : "How <i class=\"bi bi-chevron-down\"></i>";
+      });
     } else {
       a.classList.add("is-soon");
       a.setAttribute("aria-disabled", "true");

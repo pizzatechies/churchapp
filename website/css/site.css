@@ -287,6 +287,18 @@ a.download[href]:hover { background: rgba(255, 255, 255, 0.12); }
 .download em i { font-size: 1.1rem; color: #fff; }
 .download.is-soon { cursor: default; opacity: 0.75; }
 .downloads-note { font-size: 0.85rem; margin: 1rem 0 0; }
+/* iPhone: add the members app to the Home Screen from Safari */
+.ios-steps { margin: -2px 0 10px; padding: 12px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.2); color: #c9d3ef; font-size: 0.88rem; }
+.ios-steps ol { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.ios-steps li { margin-bottom: 0.25rem; }
+.ios-steps strong { color: #fff; }
+.ios-steps p { margin: 0; color: #a9b4d6; }
+.sign-in .download[data-sign-in-download="ios"] em { max-width: 11rem; }
+@media (max-width: 480px) {
+  .sign-in .download[data-sign-in-download="ios"] { flex-wrap: wrap; }
+  .sign-in .download[data-sign-in-download="ios"] em { flex-basis: 100%; max-width: none; margin-left: 42px; text-align: left; }
+}
 
 /* ---------- pricing ---------- */
 .billing-toggle { display: flex; width: max-content; max-width: 100%; margin: -16px auto 40px; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }

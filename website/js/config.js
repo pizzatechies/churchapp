@@ -23,6 +23,7 @@ window.ECCLESIA_SITE = {
     church: "LifeSource Church",
     apps: {
       android: "downloads/LifeSource-Ecclesia-Connect-1.2.0.apk",
+      ios: "https://members.lifesourcechurch254.co.ke",   // added to the Home Screen from Safari, or an App Store link
       windows: "",
     },
   },
@@ -36,7 +37,7 @@ window.ECCLESIA_SITE = {
   // Download links. Empty shows "Coming soon".
   downloads: {
     android: "downloads/Ecclesia-Connect-1.2.0-android.apk",    // or the Google Play listing
-    ios: "",        // App Store listing
+    ios: "",        // App Store or TestFlight link. Empty shows the "Add to Home Screen" steps.
     windows: "",    // e.g. the GitHub release .exe
     mac: "",
     linux: "",
