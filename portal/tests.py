@@ -108,6 +108,10 @@ class MembersAppTests(ChurchTestCase):
         app = self.client.get("/profile/", HTTP_USER_AGENT="Mozilla/5.0 (Linux; Android 15) EcclesiaApp/1.0 (Connect)")
         self.assertNotContains(app, 'id="splash"')
         self.assertContains(app, "Switch church")
+        # The app lock switch is only offered inside the phone app, which keeps the setting.
+        self.assertContains(app, 'id="app-lock"')
+        self.assertContains(app, "ecclesia-app-lock")
+        self.assertNotContains(browser, 'id="app-lock"')
         self.assertContains(self.client.get(reverse("portal:switch_church")), "index.html#change")
 
     @override_settings(APP_NAME="Ecclesia Connect")

@@ -29,6 +29,11 @@
     <div class="card mb-3"><div class="card-header">App</div><div class="card-body">
       <p class="small text-body-secondary mb-2">Connected to {{ church.name }}.</p>
       <a href="{% url 'portal:switch_church' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-left-right"></i> Switch church</a>
+      <div class="form-check form-switch mt-3 mb-0" data-app-lock hidden>
+        <input class="form-check-input" type="checkbox" role="switch" id="app-lock">
+        <label class="form-check-label" for="app-lock"><i class="bi bi-fingerprint"></i> App lock</label>
+        <div class="form-text" data-app-lock-note>Asks for your fingerprint, face or phone PIN when the app opens and after 30 seconds away.</div>
+      </div>
     </div></div>
     {% endif %}
     <div class="card"><div class="card-header">My groups</div>
@@ -36,4 +41,38 @@
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+{% if native_app %}
+<script>
+  // App lock: the phone app keeps the setting; this page only shows and changes it.
+  (function () {
+    var box = document.querySelector("[data-app-lock]");
+    var android = window.EcclesiaAndroid;
+    var ios = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ecclesiaApp;
+    if (!box || (!android && !ios)) return;  // an app version without the lock
+    var toggle = document.getElementById("app-lock");
+    var note = box.querySelector("[data-app-lock-note]");
+    var usual = note.textContent;
+    function send(action) {
+      if (android) android.lock(action, "");
+      else ios.postMessage({ action: action });
+    }
+    window.addEventListener("ecclesia-app-lock", function (event) {
+      var s = event.detail || {};
+      box.hidden = false;
+      toggle.disabled = !s.available;
+      toggle.checked = !!(s.available && s.enabled);
+      if (!s.available) note.textContent = "Set up a screen lock (fingerprint, face or PIN) on this phone to use the app lock.";
+      else if (!s.ok && s.message) note.textContent = s.message;
+      else note.textContent = s.enabled ? usual : "Off: the app opens without asking.";
+    });
+    toggle.addEventListener("change", function () {
+      toggle.disabled = true;
+      send(toggle.checked ? "enable" : "disable");
+    });
+    send("status");
+  })();
+</script>
+{% endif %}
 {% endblock %}

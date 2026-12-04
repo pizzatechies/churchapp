@@ -87,9 +87,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa"
           build_ipa() {
             ECCLESIA_CONNECT_URL="$1" npm run sync
-            (cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            if ! (cd ios/App && xcodebuild -project App.xcodeproj -scheme App -configuration Release \
               -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build)
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$RUNNER_TEMP/xcodebuild.log" 2>&1); then
+              # Show the compiler's errors as annotations on the run.
+              grep -E "error:" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -20 | sed 's/^/::error::/'
+              tail -60 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            fi
             rm -rf "$RUNNER_TEMP/Payload" && mkdir "$RUNNER_TEMP/Payload"
             cp -R ios/App/build/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/Payload/"
             (cd "$RUNNER_TEMP" && zip -qry "ipa/$2" Payload)
