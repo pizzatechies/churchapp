@@ -174,7 +174,7 @@ class ChurchSessionMiddleware(SessionMiddleware):
 class PasswordChangeRequiredMiddleware:
     """Someone signing in with a password another person set for them must choose their own first."""
 
-    ALLOWED = ("password", "logout", "static", "healthz", "manifest", "sw.js", "offline")
+    ALLOWED = ("password", "logout", "static", "healthz", "manifest", "sw.js", "offline", "app-icon")
 
     def __init__(self, get_response):
         self.get_response = get_response

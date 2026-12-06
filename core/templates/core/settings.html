@@ -5,7 +5,7 @@
 {% block content %}
 <div class="row g-3">
   <div class="col-xl-8">
-    <form method="post" class="card">
+    <form method="post" class="card" enctype="multipart/form-data">
       {% csrf_token %}
       <div class="card-header">Church profile</div>
       <div class="card-body">
@@ -17,6 +17,19 @@
           {% include "includes/field.html" with field=form.phone col="col-md-4" %}
           {% include "includes/field.html" with field=form.email col="col-md-4" %}
           {% include "includes/field.html" with field=form.website col="col-md-4" %}
+        </div>
+        <h6 class="mt-2 mb-3 text-body-secondary text-uppercase small fw-semibold" id="logo">App icon</h6>
+        <div class="row align-items-start">
+          <div class="col-auto mb-3 text-center">
+            <img src="{{ icon_preview }}" width="76" height="76" class="rounded-4 border shadow-sm d-block" alt="The apps' icon">
+            <div class="form-text">{% if has_logo %}Your icon{% else %}Standard icon{% endif %}</div>
+          </div>
+          <div class="col">
+            <div class="row">
+              {% include "includes/field.html" with field=form.logo col="col-12" %}
+              {% if has_logo %}{% include "includes/field.html" with field=form.remove_logo col="col-12" %}{% endif %}
+            </div>
+          </div>
         </div>
         <h6 class="mt-2 mb-3 text-body-secondary text-uppercase small fw-semibold">Accounting</h6>
         <div class="row">

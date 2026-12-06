@@ -16,6 +16,7 @@ from django.templatetags.static import static
 from django.urls import get_script_prefix, reverse
 from django.views.decorators.cache import cache_control
 
+from .appicons import icon_url
 from .models import ChurchProfile
 
 THEME = "#0b1d51"
@@ -38,11 +39,10 @@ def manifest(request):
         "background_color": THEME,
         "theme_color": THEME,
         "categories": ["lifestyle", "productivity"] if settings.APP_NAME.endswith("Connect") else ["finance", "business"],
+        # The church's logo when it has uploaded one (see core/appicons.py), otherwise the Ecclesia icon.
         "icons": [
-            {"src": static("brand/icons/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": static("brand/icons/icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {"src": static("brand/icons/maskable-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-            {"src": static("brand/icons/maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+            {"src": icon_url(purpose, size, church), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+            for purpose in ("any", "maskable") for size in (192, 512)
         ],
     }
     return HttpResponse(json.dumps(data, indent=1), content_type="application/manifest+json")

@@ -237,3 +237,101 @@ class TemporaryStorageWarningTests(ChurchTestCase):
     def test_no_warning_by_default(self):
         self.client.force_login(self.admin)
         self.assertNotContains(self.client.get(reverse("dashboard")), "only kept until this server restarts")
+
+
+class ChurchLogoIconTests(ChurchTestCase):
+    """The church's logo becomes the apps' icon on phones."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        self.addCleanup(cache.clear)
+        cache.clear()
+
+    def logo(self, size=(600, 300), color=(200, 30, 30, 255), fmt="PNG", name="logo.png"):
+        import io
+
+        from PIL import Image
+
+        out = io.BytesIO()
+        image = Image.new("RGBA" if fmt == "PNG" else "RGB", size, color if fmt == "PNG" else color[:3])
+        image.save(out, fmt)
+        return SimpleUploadedFile(name, out.getvalue(), content_type="image/png" if fmt == "PNG" else "image/jpeg")
+
+    def save_settings(self, **extra):
+        from core.models import ChurchProfile
+
+        profile = ChurchProfile.get()
+        data = {f: getattr(profile, f) for f in ["name", "address", "phone", "email", "website", "tax_id", "country",
+                                                  "currency_code", "currency_symbol", "fiscal_year_start_month",
+                                                  "expense_approval_threshold", "treasurer_name", "statement_footer",
+                                                  "member_finance_period"]}
+        data.update({"require_separate_approver": "on", "members_see_own_giving": "on"}, **extra)
+        self.client.force_login(self.users["Administrator"])
+        return self.client.post(reverse("settings"), data, follow=True)
+
+    def test_without_a_logo_the_standard_icon_is_used(self):
+        response = self.client.get(reverse("app_icon", args=["any", 512]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("brand/icons/icon-512", response["Location"])
+        self.assertTrue(all("brand/icons/" in i["src"] for i in self.client.get(reverse("manifest")).json()["icons"]))
+        self.assertEqual(self.client.get(reverse("app_icon", args=["any", 77])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("app_icon", args=["sideways", 512])).status_code, 404)
+
+    def test_uploaded_logo_becomes_the_app_icon(self):
+        import io
+
+        from PIL import Image
+
+        from core.models import ChurchProfile
+
+        with override_settings(MEDIA_ROOT=self.media):
+            page = self.save_settings(logo=self.logo())
+            self.assertContains(page, "Church settings saved.")
+            profile = ChurchProfile.get()
+            self.assertTrue(profile.logo.name.startswith("branding/church_test/icon-") and profile.logo.name.endswith(".png"))
+            self.client.logout()
+            for variant, size in [("any", 512), ("maskable", 192), ("apple", 180), ("foreground", 1024), ("any", 32)]:
+                response = self.client.get(reverse("app_icon", args=[variant, size]))
+                self.assertEqual((response.status_code, response["Content-Type"], response["X-Ecclesia-Icon"]),
+                                 (200, "image/png", "church"), variant)
+                icon = Image.open(io.BytesIO(response.content))
+                self.assertEqual(icon.size, (size, size))
+                corner = icon.convert("RGBA").getpixel((0, 0))
+                # White behind the logo (iPhones show transparency as black); only the Android foreground layer is clear.
+                self.assertEqual(corner[3] if variant == "foreground" else corner[:3], 0 if variant == "foreground" else (255, 255, 255))
+                self.assertEqual(icon.convert("RGB").getpixel((size // 2, size // 2)), (200, 30, 30))
+            # The manifest, the iPhone icon and the browser tab use it, with a version so phones fetch a new logo.
+            icons = self.client.get(reverse("manifest")).json()["icons"]
+            self.assertTrue(all(i["src"].startswith("/app-icon/") and f"?v={profile.icon_version}" in i["src"] for i in icons))
+            login = self.client.get(reverse("login"))
+            self.assertContains(login, f'rel="apple-touch-icon" href="/app-icon/apple-180.png?v={profile.icon_version}"')
+            self.assertContains(login, 'rel="icon" type="image/png" href="/app-icon/any-32.png?v=')
+            # Going back to the standard icon.
+            self.client.force_login(self.users["Administrator"])
+            self.assertContains(self.client.get(reverse("settings")), "Use the standard Ecclesia icon instead")
+            self.save_settings(remove_logo="on")
+            self.assertFalse(ChurchProfile.get().logo)
+            self.client.logout()
+            self.assertEqual(self.client.get(reverse("app_icon", args=["any", 512])).status_code, 302)
+            ChurchProfile.objects.filter(pk=1).update(logo=profile.logo.name)
+            from django.core.cache import cache
+
+            cache.clear()
+            # The members app shows it too.
+            with override_settings(ROOT_URLCONF="config.urls_portal", APP_NAME="Ecclesia Connect"):
+                self.assertEqual(self.client.get("/app-icon/apple-180.png")["X-Ecclesia-Icon"], "church")
+
+    def test_only_png_icons_are_accepted(self):
+        from core.models import ChurchProfile
+
+        with override_settings(MEDIA_ROOT=self.media):
+            page = self.save_settings(logo=SimpleUploadedFile("logo.png", b"not a picture", content_type="image/png"))
+            self.assertContains(page, "Upload a valid image")
+            self.assertFalse(ChurchProfile.get().logo)
+            for fmt, name in [("GIF", "logo.gif"), ("JPEG", "logo.jpg")]:
+                page = self.save_settings(logo=self.logo(fmt=fmt, name=name))
+                self.assertContains(page, "Upload the icon as a PNG file.", msg_prefix=fmt)
+                self.assertFalse(ChurchProfile.get().logo)

@@ -19,6 +19,11 @@ The native apps are thin, fast shells around your church's own Ecclesia server, 
 
 `launcher/` holds this connect screen and is shared by both apps.
 
+**The church's own icon.** When a church uploads its icon as a PNG file under *Church settings → App icon*, its server makes app icons from it (`/app-icon/<variant>-<size>.png`, see `core/appicons.py`):
+- Installed from the browser (iPhone *Add to Home Screen*, Android *Install app*), both apps use the logo as their icon straight away.
+- For a church's own build of the phone app, run `node scripts/church-icon.js https://members.yourchurch.org` in `mobile/` after `npm run sync`. It fetches the icons and writes the Android and iOS icon files. If the church has no icon yet, the Ecclesia icon stays.
+- The *Mobile app* workflow does this for the LifeSource Church edition.
+
 To ship an app that is locked to one church (no address screen), set `ECCLESIA_CONNECT_URL` (mobile) or `ECCLESIA_ADMIN_URL` (desktop) when building, for example `ECCLESIA_CONNECT_URL=https://members.yourchurch.org npm run sync`. In GitHub Actions set it as a repository *variable* of the same name.
 
 ## Building with GitHub Actions (no Mac or Windows PC needed)

@@ -54,9 +54,29 @@ class ChurchProfileForm(StyledModelForm):
             "currency_code", "currency_symbol", "fiscal_year_start_month",
             "expense_approval_threshold", "require_separate_approver",
             "treasurer_name", "statement_footer",
-            "members_see_own_giving", "members_see_finances", "member_finance_period",
+            "members_see_own_giving", "members_see_finances", "member_finance_period", "logo",
         ]
-        widgets = {"address": forms.Textarea(attrs={"rows": 3}), "statement_footer": forms.Textarea(attrs={"rows": 4})}
+        widgets = {"address": forms.Textarea(attrs={"rows": 3}), "statement_footer": forms.Textarea(attrs={"rows": 4}),
+                   "logo": forms.FileInput(attrs={"accept": "image/png,.png"})}
+
+    LOGO_MAX_MB = 5
+    remove_logo = forms.BooleanField(required=False, label="Use the standard Ecclesia icon instead")
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("remove_logo") and "logo" not in self.files:
+            cleaned["logo"] = False  # clears the stored icon
+        return cleaned
+
+    def clean_logo(self):
+        logo = self.cleaned_data.get("logo")
+        if logo and hasattr(logo, "size") and getattr(logo, "content_type", None) is not None:
+            if logo.size > self.LOGO_MAX_MB * 1024 * 1024:
+                raise forms.ValidationError(f"The icon is too big: up to {self.LOGO_MAX_MB} MB, please.")
+            image = getattr(logo, "image", None)
+            if image is not None and image.format != "PNG":
+                raise forms.ValidationError("Upload the icon as a PNG file.")
+        return logo
 
 
 class LockDateForm(StyledModelForm):

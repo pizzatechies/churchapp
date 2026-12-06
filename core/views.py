@@ -105,7 +105,7 @@ def document_delete(request, pk):
 @require_cap("manage_settings")
 def settings_view(request):
     profile = ChurchProfile.get()
-    form = ChurchProfileForm(request.POST or None, instance=profile)
+    form = ChurchProfileForm(request.POST or None, request.FILES or None, instance=profile)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Church settings saved.")
@@ -113,7 +113,11 @@ def settings_view(request):
     from members.models import Member
 
     unlinked = Member.objects.filter(status__in=Member.CURRENT, donor__isnull=True, user__isnull=False, user__is_active=True).count()
-    return render(request, "core/settings.html", {"form": form, "profile": profile, "unlinked_members": unlinked})
+    from .appicons import icon_url
+
+    saved = ChurchProfile.get()  # the form may hold an unsaved logo after a failed save
+    return render(request, "core/settings.html", {"form": form, "profile": profile, "unlinked_members": unlinked,
+                                                  "icon_preview": icon_url("any", 192, saved), "has_logo": bool(saved.logo)})
 
 
 def support_visits(church):

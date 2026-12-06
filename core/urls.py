@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import dashboard, pwa, views
+from . import appicons, dashboard, pwa, views
 
 urlpatterns = [
     path("", dashboard.dashboard, name="dashboard"),
     path("healthz/", views.health, name="health"),
     path("manifest.webmanifest", pwa.manifest, name="manifest"),
+    path("app-icon/<str:variant>-<int:size>.png", appicons.app_icon, name="app_icon"),
     path("sw.js", pwa.service_worker, name="service_worker"),
     path("offline/", pwa.offline, name="offline"),
     path("settings/", views.settings_view, name="settings"),

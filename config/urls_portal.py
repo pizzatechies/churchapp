@@ -7,13 +7,14 @@ data entry, donor list or payroll here.
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from core import pwa
+from core import appicons, pwa
 from core.views import health
 from portal import views
 
 urlpatterns = [
     path("healthz/", health, name="health"),
     path("manifest.webmanifest", pwa.manifest, name="manifest"),
+    path("app-icon/<str:variant>-<int:size>.png", appicons.app_icon, name="app_icon"),
     path("sw.js", pwa.service_worker, name="service_worker"),
     path("offline/", pwa.offline, name="offline"),
     path("login/", views.LoginView.as_view(), name="login"),

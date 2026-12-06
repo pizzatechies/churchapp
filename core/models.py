@@ -7,6 +7,15 @@ from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+def logo_upload_path(instance, filename):
+    """branding/<church schema>/icon-<random>.png: each church keeps its own, and a new upload gets a new name."""
+    import uuid
+
+    from django.db import connection
+
+    return f"branding/{connection.schema_name}/icon-{uuid.uuid4().hex[:10]}.png"
+
+
 DEFAULT_STATEMENT_FOOTER = (
     "Thank you for your faithful generosity and partnership in the work of the ministry. "
     "Please keep this statement for your records."
@@ -105,10 +114,23 @@ class ChurchProfile(models.Model):
         "Figures shown to members", max_length=10, choices=MEMBER_FINANCE_PERIOD_CHOICES, default=MEMBER_FINANCE_MONTH,
         help_text="Showing completed periods gives you time to review the figures before members see them.",
     )
+    logo = models.ImageField(
+        "App icon (PNG)", upload_to=logo_upload_path, blank=True,
+        help_text="Your church's logo as a PNG file, ideally square and at least 512×512 pixels. A transparent "
+                  "background is placed on white. It becomes the icon of both apps on phones' home screens, and of "
+                  "the church's own edition of the phone app.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "church profile"
+
+    @property
+    def icon_version(self):
+        """Changes with every new logo, so phones fetch the new icon."""
+        import hashlib
+
+        return hashlib.sha1(self.logo.name.encode()).hexdigest()[:10] if self.logo else ""
 
     def __str__(self):
         return self.name

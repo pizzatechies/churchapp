@@ -258,7 +258,7 @@ The same Docker image runs on any container platform (Fly.io, Railway, Google Cl
 
 The native apps live in [`apps/`](apps/README.md). On first launch they ask for the church's address, check that it really is the right Ecclesia app, and remember it; after that they open straight into the church. GitHub Actions builds the Windows, macOS and Linux installers, the Android APK/Play Store bundle and an iOS build — see [apps/README.md](apps/README.md) for building, signing and publishing to Google Play and the App Store.
 
-Both web apps are also Progressive Web Apps: open either address in Chrome, Edge or Safari and choose *Install app* / *Add to Home Screen*.
+Both web apps are also Progressive Web Apps: open either address in Chrome, Edge or Safari and choose *Install app* / *Add to Home Screen*. When a church uploads its icon as a PNG file (*Church settings → App icon*), the installed apps use it, and so does the church's own edition of the phone app when it is next built ([apps/README.md](apps/README.md)).
 
 ---
 

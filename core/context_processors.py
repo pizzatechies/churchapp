@@ -32,15 +32,22 @@ def church(request):
         from tenants.services import current_announcements
 
         announcements = current_announcements(tenant, members_app=settings.APP_NAME.endswith("Connect"))
+    profile = ChurchProfile.cached()
+    church_icons = None
+    if profile.logo:
+        from .appicons import icon_url
+
+        church_icons = {"favicon": icon_url("any", 32, profile), "apple": icon_url("apple", 180, profile)}
     if not user or not user.is_authenticated:
-        return {"church": ChurchProfile.cached(), "brand": brand(), "native_app": native_app, "demo_mode": settings.DEMO_MODE,
-                "tenant": tenant, "announcements": announcements}
+        return {"church": profile, "brand": brand(), "native_app": native_app, "demo_mode": settings.DEMO_MODE,
+                "tenant": tenant, "announcements": announcements, "church_icons": church_icons}
     return {
+        "church_icons": church_icons,
         "brand": brand(),
         "native_app": native_app,
         "demo_mode": settings.DEMO_MODE,
         "media_is_temporary": settings.MEDIA_IS_TEMPORARY,
-        "church": ChurchProfile.cached(),
+        "church": profile,
         "caps": capabilities_for(user),
         "my_roles": sorted(user_roles(user)) or (["Superuser"] if user.is_superuser else []),
         "period_choices": PERIOD_CHOICES,
