@@ -1,5 +1,6 @@
 # Builds Ecclesia Connect for Android (APK + Play Store bundle) and iOS.
-# Run it from the Actions tab, or push a tag like "mobile-v1.0.0".
+# Runs by itself when the app's code changes on main; also from the Actions tab, or a tag like "mobile-v1.0.0".
+# The iPhone .ipa files are also kept on the "ios-builds" branch, so they can be downloaded without the Actions tab.
 #
 # Optional repository variable:
 #   ECCLESIA_CONNECT_URL        bake one church's members app into the build
@@ -15,6 +16,8 @@ name: Mobile app
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths: ["apps/mobile/**", "apps/launcher/**", ".github/workflows/mobile-app.yml"]
     tags: ["mobile-v*"]
 
 permissions:
@@ -112,3 +115,17 @@ jobs:
         with:
           name: ecclesia-connect-ios-ipa
           path: ${{ runner.temp }}/ipa/*.ipa
+      - name: Keep the .ipa files on the ios-builds branch
+        if: github.ref == 'refs/heads/main'
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf ios-builds && mkdir ios-builds && cd ios-builds
+          git init -q -b ios-builds
+          cp "$RUNNER_TEMP"/ipa/*.ipa .
+          printf 'Ecclesia Connect iPhone apps (unsigned .ipa), built from %s on %s.\n' "$GITHUB_SHA" "$(date -u +%F)" > README.txt
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "iPhone apps from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ios-builds
