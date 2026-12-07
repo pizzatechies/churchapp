@@ -22,9 +22,9 @@ window.ECCLESIA_SITE = {
     // The church's own app builds, which open the addresses above directly. Empty hides them.
     church: "LifeSource Church",
     apps: {
-      android: "downloads/LifeSource-Ecclesia-Connect-1.4.0.apk",
+      android: "downloads/LifeSource-Ecclesia-Connect-1.5.0.apk",
       ios: "https://members.lifesourcechurch254.co.ke",   // added to the Home Screen from Safari, or an App Store link
-      ipa: "downloads/LifeSource-Ecclesia-Connect-1.4.0.ipa",   // the iPhone app file (iOS 15 or later), installed with AltStore or Sideloadly
+      ipa: "downloads/LifeSource-Ecclesia-Connect-1.5.0.ipa",   // the iPhone app file (iOS 15 or later), installed with AltStore or Sideloadly
       windows: "",
     },
   },
@@ -37,9 +37,9 @@ window.ECCLESIA_SITE = {
 
   // Download links. Empty shows "Coming soon".
   downloads: {
-    android: "downloads/Ecclesia-Connect-1.4.0-android.apk",    // or the Google Play listing
+    android: "downloads/Ecclesia-Connect-1.5.0-android.apk",    // or the Google Play listing
     ios: "",        // App Store or TestFlight link. Empty shows the "Add to Home Screen" steps.
-    ipa: "downloads/Ecclesia-Connect-1.4.0-iphone.ipa",   // the iPhone app file (iOS 15 or later). Empty hides it.
+    ipa: "downloads/Ecclesia-Connect-1.5.0-iphone.ipa",   // the iPhone app file (iOS 15 or later). Empty hides it.
     windows: "",    // e.g. the GitHub release .exe
     mac: "",
     linux: "",
