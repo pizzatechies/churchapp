@@ -354,6 +354,9 @@ tr.row-link { cursor: pointer; }
   background: var(--app-accent-soft); color: var(--royal-700); font-size: 0.72rem; font-weight: 700; vertical-align: middle; }
 [data-bs-theme="dark"] .avatar { color: #b7c9fa; }
 .avatar-lg { width: 44px; height: 44px; font-size: 1rem; }
+.avatar-xl { width: 72px; height: 72px; font-size: 1.5rem; }
+.avatar-sm { width: 22px; height: 22px; vertical-align: -6px; }
+img.avatar-photo { object-fit: cover; padding: 0; background: var(--app-border); }
 .split-bar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--app-border); gap: 2px; }
 .split-bar span { display: block; height: 100%; }
 .split-a { background: var(--series-1); }

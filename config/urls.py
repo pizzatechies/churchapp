@@ -13,6 +13,7 @@ urlpatterns = [
     path("accounts/login/", accounts.StaffLoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("accounts/profile/", accounts.profile, name="profile"),
+    path("accounts/profile/photo/", accounts.my_photo, name="my_photo"),
     path("accounts/support/<str:token>/", church_views.support_enter, name="support_enter"),
     path("accounts/support-leave/", church_views.support_leave, name="support_leave"),
     path("accounts/password/", accounts.StaffPasswordChangeView.as_view(), name="password_change"),

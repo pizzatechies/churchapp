@@ -177,12 +177,13 @@ class PasswordTests(ChurchTestCase):
                                                       "new_password2": "Mine-only-2026!"})
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
 
-    def test_everyone_edits_their_own_profile(self):
+    def test_everyone_edits_their_own_personal_details(self):
+        # Email and phone are the person's own; their name is part of the church's records (administrators change it).
         self.client.force_login(self.treasurer)
         self.client.post(reverse("profile"), {"first_name": "Esther", "last_name": "Wambui", "email": "esther@lifesource.example",
                                               "phone": "+254 700 111 222"})
         self.treasurer.refresh_from_db()
-        self.assertEqual((self.treasurer.first_name, self.treasurer.email), ("Esther", "esther@lifesource.example"))
+        self.assertEqual((self.treasurer.first_name, self.treasurer.email), ("", "esther@lifesource.example"))
         self.assertEqual(AccountProfile.objects.get(user=self.treasurer).phone, "+254 700 111 222")
 
     @override_settings(LOGIN_MAX_FAILURES=3)

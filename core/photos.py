@@ -1,0 +1,91 @@
+"""
+Profile photos for members (Member.photo) and staff logins (AccountProfile.photo).
+
+Uploads are re-saved as a 512×512 JPEG: cropped to a square around the middle, turned the right
+way up, and stripped of everything else the file carried (camera details, the GPS location a phone
+adds). They are served only through views that check who is asking (see photo_response), never
+as public media files.
+"""
+
+import hashlib
+import io
+import uuid
+
+from django import forms
+from django.core.files.base import ContentFile
+from django.db import connection
+from django.http import FileResponse, Http404
+
+PHOTO_SIZE = 512
+MAX_MB = 10
+# iPhones turn their HEIC photos into JPEG when a page only accepts these.
+ACCEPT = "image/jpeg,image/png,image/webp"
+
+
+def photo_upload_path(instance, filename):
+    return f"photos/{connection.schema_name}/{uuid.uuid4().hex[:16]}.jpg"
+
+
+def process(upload):
+    """A 512×512 JPEG made from an uploaded picture, without its hidden details."""
+    from PIL import Image, ImageOps
+
+    upload.seek(0)
+    image = Image.open(upload)
+    image = ImageOps.exif_transpose(image)
+    if image.mode in ("RGBA", "LA", "P"):
+        image = image.convert("RGBA")
+        background = Image.new("RGBA", image.size, (255, 255, 255, 255))
+        background.alpha_composite(image)
+        image = background
+    image = ImageOps.fit(image.convert("RGB"), (PHOTO_SIZE, PHOTO_SIZE), Image.Resampling.LANCZOS, centering=(0.5, 0.4))
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=85, optimize=True)  # a fresh file: no EXIF, no location
+    return ContentFile(out.getvalue(), name="photo.jpg")
+
+
+def version(fieldfile):
+    return hashlib.sha1(fieldfile.name.encode()).hexdigest()[:10] if fieldfile else ""
+
+
+def photo_response(fieldfile):
+    if not fieldfile:
+        raise Http404
+    try:
+        response = FileResponse(fieldfile.open("rb"), content_type="image/jpeg")
+    except (FileNotFoundError, OSError):
+        raise Http404 from None
+    response["Cache-Control"] = "private, max-age=86400"
+    return response
+
+
+class PhotoFormMixin:
+    """Adds a photo upload ("photo" model field) and a "remove photo" box to a ModelForm."""
+
+    photo_field = "photo"
+
+    def setup_photo(self, label="Profile photo"):
+        field = self.fields[self.photo_field]
+        field.label = label
+        field.required = False
+        field.widget = forms.FileInput(attrs={"accept": ACCEPT, "class": "form-control"})
+        field.help_text = "A clear photo of your face works best. It's cropped to a square."
+        self.fields["remove_photo"] = forms.BooleanField(required=False, label="Remove the photo")
+        self.fields["remove_photo"].widget.attrs.setdefault("class", "form-check-input")
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get(self.photo_field)
+        if photo and hasattr(photo, "content_type"):  # a new upload (a stored photo has no content type)
+            if photo.size > MAX_MB * 1024 * 1024:
+                raise forms.ValidationError(f"The photo is too big: up to {MAX_MB} MB, please.")
+            try:
+                return process(photo)
+            except Exception:  # noqa: BLE001 - anything Pillow can't read
+                raise forms.ValidationError("That file isn't a photo we can read. Use a JPG or PNG picture.") from None
+        return photo
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("remove_photo") and self.photo_field not in self.files:
+            cleaned[self.photo_field] = False
+        return cleaned

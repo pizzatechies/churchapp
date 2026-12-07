@@ -15,6 +15,7 @@ from django.db import models
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.urls import reverse
 
+from core.photos import photo_upload_path
 from core.utils import today
 
 
@@ -76,6 +77,7 @@ class Member(models.Model):
     baptism_date = models.DateField(null=True, blank=True)
     emergency_contact_name = models.CharField(max_length=120, blank=True)
     emergency_contact_phone = models.CharField(max_length=40, blank=True)
+    photo = models.ImageField("Profile photo", upload_to=photo_upload_path, blank=True)
     notes = models.TextField("Pastoral / office notes", blank=True, help_text="Only visible to church staff, never in the members app.")
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="member_profile",
@@ -91,6 +93,12 @@ class Member(models.Model):
     class Meta:
         ordering = ["last_name", "first_name"]
         indexes = [models.Index(fields=["gender", "status"])]
+
+    @property
+    def photo_version(self):
+        from core.photos import version
+
+        return version(self.photo)
 
     def __str__(self):
         return self.full_name

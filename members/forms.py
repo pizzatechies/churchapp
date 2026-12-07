@@ -3,19 +3,26 @@ from django.conf import settings
 from django.db.models import Q
 
 from core.forms import StyledForm, StyledModelForm
+from core.photos import PhotoFormMixin
 from core.utils import today
 
 from .models import Group, GroupMembership, Member, Sermon
 
 
-class MemberForm(StyledModelForm):
+class MemberForm(PhotoFormMixin, StyledModelForm):
     class Meta:
         model = Member
         fields = [
             "title", "first_name", "middle_name", "last_name", "gender", "date_of_birth", "marital_status",
             "phone", "email", "residence", "town", "county", "postal_address", "country", "occupation", "national_id",
             "status", "date_joined", "baptized", "baptism_date", "emergency_contact_name", "emergency_contact_phone", "notes",
+            "photo",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setup_photo()
+        self.fields["photo"].help_text = "Members can also add or change their own photo in the members app."
 
     def clean_date_of_birth(self):
         dob = self.cleaned_data.get("date_of_birth")

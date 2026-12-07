@@ -17,6 +17,7 @@ urlpatterns = [
     path("giving/statement/<int:year>/", views.giving_statement, name="giving_statement"),
     path("church-finances/", views.church_finances, name="church_finances"),
     path("profile/", views.profile, name="profile"),
+    path("profile/photo/", views.my_photo, name="my_photo"),
     path("profile/password/", views.PasswordChangeView.as_view(), name="password"),
     path("password/reset/", views.PasswordResetView.as_view(), name="password_reset"),
     path("password/reset/sent/", views.PasswordResetDoneView.as_view(), name="password_reset_done"),

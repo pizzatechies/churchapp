@@ -2,7 +2,7 @@
 {% block title %}{% if member %}Edit {{ member }}{% else %}Add member{% endif %}{% endblock %}
 {% block page_title %}{% if member %}Edit {{ member }}{% else %}Add a member{% endif %}{% endblock %}
 {% block content %}
-<form method="post" novalidate style="max-width:1000px">{% csrf_token %}
+<form method="post" novalidate style="max-width:1000px" enctype="multipart/form-data">{% csrf_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="card mb-3"><div class="card-header">Personal details</div><div class="card-body"><div class="row">
     {% include "includes/field.html" with field=form.title col="col-md-2" %}
@@ -25,6 +25,8 @@
     {% include "includes/field.html" with field=form.postal_address col="col-md-4" %}
     {% include "includes/field.html" with field=form.emergency_contact_name col="col-md-6" %}
     {% include "includes/field.html" with field=form.emergency_contact_phone col="col-md-6" %}
+    {% include "includes/field.html" with field=form.photo col="col-md-6" %}
+    {% if member.photo %}{% include "includes/field.html" with field=form.remove_photo col="col-md-6" %}{% endif %}
   </div></div></div>
   <div class="card mb-3"><div class="card-header">Membership</div><div class="card-body"><div class="row">
     {% include "includes/field.html" with field=form.status col="col-md-4" %}

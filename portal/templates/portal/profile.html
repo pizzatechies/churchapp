@@ -2,14 +2,24 @@
 {% block title %}My profile{% endblock %}
 {% block content %}
 <div class="d-flex align-items-center gap-3 mb-3">
-  <span class="avatar avatar-lg">{{ member.initials }}</span>
+  {% if my_photo_url %}<img src="{{ my_photo_url }}" alt="" class="avatar avatar-xl avatar-photo">{% else %}<span class="avatar avatar-xl">{{ member.initials }}</span>{% endif %}
   <div><h1 class="h3 mb-0">{{ member.display_name }}</h1><div class="text-body-secondary small">Member no. {{ member.member_number }} · {{ member.get_status_display }}{% if member.date_joined %} since {{ member.date_joined|date:"Y" }}{% endif %}</div></div>
 </div>
 <div class="row g-3">
   <div class="col-lg-7">
-    <form method="post" class="card" novalidate>{% csrf_token %}
-      <div class="card-header">My contact details</div>
+    <form method="post" class="card" novalidate enctype="multipart/form-data">{% csrf_token %}
+      <div class="card-header">My photo &amp; contact details</div>
       <div class="card-body"><div class="row">
+        <div class="col-12 mb-3 d-flex align-items-start gap-3">
+          {% if my_photo_url %}<img src="{{ my_photo_url }}" alt="My photo" class="avatar avatar-xl avatar-photo flex-shrink-0">{% else %}<span class="avatar avatar-xl flex-shrink-0"><i class="bi bi-camera"></i></span>{% endif %}
+          <div class="flex-grow-1">
+            <label class="form-label" for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>
+            {{ form.photo }}
+            <div class="form-text">{{ form.photo.help_text }}</div>
+            {% if form.photo.errors %}<ul class="errorlist">{% for e in form.photo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            {% if member.photo %}<div class="form-check mt-1">{{ form.remove_photo }} <label class="form-check-label" for="{{ form.remove_photo.id_for_label }}">{{ form.remove_photo.label }}</label></div>{% endif %}
+          </div>
+        </div>
         {% include "includes/field.html" with field=form.phone col="col-md-6" %}
         {% include "includes/field.html" with field=form.email col="col-md-6" %}
         {% include "includes/field.html" with field=form.residence col="col-md-6" %}

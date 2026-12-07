@@ -105,7 +105,7 @@
         <button class="btn btn-sm btn-outline-secondary" type="button" data-theme-toggle aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button>
         <div class="dropdown">
           <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-person-circle"></i> <span class="d-none d-sm-inline">{{ user.get_full_name|default:user.username }}</span>
+            {% if my_photo_url %}<img src="{{ my_photo_url }}" alt="" class="avatar avatar-photo avatar-sm">{% else %}<i class="bi bi-person-circle"></i>{% endif %} <span class="d-none d-sm-inline">{{ user.get_full_name|default:user.username }}</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><span class="dropdown-item-text small text-body-secondary">{{ my_roles|join:", "|default:"No role assigned" }}</span></li>

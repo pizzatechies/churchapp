@@ -14,6 +14,25 @@ def brand():
     }
 
 
+def my_photo_url(user):
+    """The signed-in person's own photo (members app: their member record; office app: their login)."""
+    from django.urls import reverse
+
+    from .photos import version
+
+    if settings.APP_NAME.endswith("Connect"):
+        member = getattr(user, "member_profile", None)
+        photo = member.photo if member else None
+        name = "portal:my_photo"
+    else:
+        from .models import AccountProfile
+
+        account = AccountProfile.objects.filter(user=user).only("photo").first()
+        photo = account.photo if account else None
+        name = "my_photo"
+    return f"{reverse(name)}?v={version(photo)}" if photo else ""
+
+
 def church(request):
     from django.db import connection
 
@@ -42,6 +61,7 @@ def church(request):
         return {"church": profile, "brand": brand(), "native_app": native_app, "demo_mode": settings.DEMO_MODE,
                 "tenant": tenant, "announcements": announcements, "church_icons": church_icons}
     return {
+        "my_photo_url": my_photo_url(user),
         "church_icons": church_icons,
         "brand": brand(),
         "native_app": native_app,

@@ -7,6 +7,9 @@ from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from .photos import photo_upload_path
+
+
 def logo_upload_path(instance, filename):
     """branding/<church schema>/icon-<random>.png: each church keeps its own, and a new upload gets a new name."""
     import uuid
@@ -207,6 +210,7 @@ class AccountProfile(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account_profile")
     phone = models.CharField(max_length=40, blank=True)
+    photo = models.ImageField(upload_to=photo_upload_path, blank=True)
     must_change_password = models.BooleanField(
         default=False, help_text="Set when someone else chose the password; cleared when the person picks their own.",
     )

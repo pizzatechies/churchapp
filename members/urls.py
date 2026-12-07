@@ -10,6 +10,7 @@ urlpatterns = [
     path("members/import/", views.member_import, name="member_import"),
     path("members/<int:pk>/", views.member_detail, name="member_detail"),
     path("members/<int:pk>/edit/", views.member_edit, name="member_edit"),
+    path("members/<int:pk>/photo/", views.member_photo, name="member_photo"),
     path("members/<int:pk>/induct/", views.member_induct, name="member_induct"),
     path("members/<int:pk>/portal/", views.member_portal, name="member_portal"),
     path("members/<int:pk>/giving/", views.member_giving, name="member_giving"),

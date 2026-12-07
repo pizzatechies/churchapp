@@ -221,7 +221,7 @@ def sermon_media(request, pk, kind):
 @member_required
 def profile(request):
     member = request.member
-    form = ProfileForm(request.POST or None, instance=member)
+    form = ProfileForm(request.POST or None, request.FILES or None, instance=member)
     if request.method == "POST" and form.is_valid():
         form.save()
         if member.user and member.user.email != member.email:
@@ -232,6 +232,13 @@ def profile(request):
     return render(request, "portal/profile.html", {
         "member": member, "form": form, "memberships": member.active_memberships().order_by("group__name"),
     })
+
+
+@member_required
+def my_photo(request):
+    from core.photos import photo_response
+
+    return photo_response(request.member.photo)
 
 
 def _year(request):

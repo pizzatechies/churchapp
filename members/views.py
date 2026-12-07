@@ -82,6 +82,13 @@ def member_list(request):
 
 
 @require_cap("view_members")
+def member_photo(request, pk):
+    from core.photos import photo_response
+
+    return photo_response(get_object_or_404(Member, pk=pk).photo)
+
+
+@require_cap("view_members")
 def member_detail(request, pk):
     member = get_object_or_404(Member.objects.select_related("user", "donor"), pk=pk)
     memberships = member.group_memberships.select_related("group", "inducted_by").order_by("status", "group__name")
@@ -201,7 +208,7 @@ def _suggest_username(member):
 @require_cap("manage_members")
 def member_edit(request, pk=None):
     member = get_object_or_404(Member, pk=pk) if pk else None
-    form = MemberForm(request.POST or None, instance=member)
+    form = MemberForm(request.POST or None, request.FILES or None, instance=member)
     if request.method == "POST" and form.is_valid():
         from core.limits import member_limit_message
 

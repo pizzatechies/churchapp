@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
 from core.forms import StyledModelForm
+from core.photos import PhotoFormMixin
 from members.models import Member
 from tenants.security import LockoutMixin
 
@@ -19,10 +20,15 @@ class PortalAuthenticationForm(LockoutMixin, AuthenticationForm):
             )
 
 
-class ProfileForm(StyledModelForm):
-    """What members may update about themselves. Office-only fields are never exposed here."""
+class ProfileForm(PhotoFormMixin, StyledModelForm):
+    """What members may update about themselves: their photo and personal contact details.
+    The church's records (name, gender, date of birth, ID, membership, baptism, groups) stay with the office."""
 
     class Meta:
         model = Member
-        fields = ["phone", "email", "residence", "town", "county", "postal_address", "occupation",
+        fields = ["photo", "phone", "email", "residence", "town", "county", "postal_address", "occupation",
                   "emergency_contact_name", "emergency_contact_phone"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setup_photo()

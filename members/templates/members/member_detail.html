@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load finance %}
 {% block title %}{{ member }}{% endblock %}
 {% block breadcrumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'members:member_list' %}">Members</a></li><li class="breadcrumb-item active">{{ member.member_number }}</li></ol></nav>{% endblock %}
-{% block page_title %}<span class="avatar avatar-lg avatar-{{ member.gender }}">{{ member.initials }}</span> {{ member.display_name }}{% endblock %}
+{% block page_title %}{% if member.photo %}<img src="{% url 'members:member_photo' member.pk %}?v={{ member.photo_version }}" alt="" class="avatar avatar-lg avatar-photo">{% else %}<span class="avatar avatar-lg avatar-{{ member.gender }}">{{ member.initials }}</span>{% endif %} {{ member.display_name }}{% endblock %}
 {% block page_subtitle %}<p class="text-body-secondary mb-0">{{ member.member_number }} · {{ member.get_status_display }} · {{ member.get_gender_display }}{% if member.age is not None %} · {{ member.age }} years ({{ member.age_group_label }}){% endif %}</p>{% endblock %}
 {% block actions %}{% if can_manage %}<a href="{% url 'members:member_edit' member.pk %}" class="btn btn-outline-primary"><i class="bi bi-pencil"></i> Edit</a>{% endif %}{% endblock %}
 {% block content %}

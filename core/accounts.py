@@ -71,12 +71,41 @@ class StaffPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
 
 class StaffProfileForm(StyledModelForm):
+    """A login's own details. Everyone changes their email, phone and photo; names are part of the church's
+    records (they appear in the audit trail), so only administrators change them, for themselves or under Users."""
+
     phone = forms.CharField(max_length=40, required=False)
+    photo = forms.ImageField(required=False, label="Profile photo")
+    remove_photo = forms.BooleanField(required=False, label="Remove the photo")
 
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email"]
         help_texts = {"email": "Password reset links are sent here."}
+
+    def __init__(self, *args, can_edit_name=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .photos import ACCEPT
+
+        self.fields["photo"].widget = forms.FileInput(attrs={"accept": ACCEPT, "class": "form-control"})
+        self.fields["photo"].help_text = "A clear photo of your face works best. It's cropped to a square."
+        if not can_edit_name:
+            for name in ("first_name", "last_name"):
+                self.fields[name].disabled = True
+                self.fields[name].help_text = "Ask an administrator to change your name."
+
+    def clean_photo(self):
+        from .photos import MAX_MB, process
+
+        photo = self.cleaned_data.get("photo")
+        if photo and hasattr(photo, "content_type"):
+            if photo.size > MAX_MB * 1024 * 1024:
+                raise forms.ValidationError(f"The photo is too big: up to {MAX_MB} MB, please.")
+            try:
+                return process(photo)
+            except Exception:  # noqa: BLE001 - anything Pillow can't read
+                raise forms.ValidationError("That file isn't a photo we can read. Use a JPG or PNG picture.") from None
+        return photo
 
     def clean_email(self):
         email = self.cleaned_data.get("email", "").strip()
@@ -86,16 +115,30 @@ class StaffProfileForm(StyledModelForm):
 
 
 def profile(request):
+    from .permissions import has_cap
+
     account = AccountProfile.for_user(request.user)
-    form = StaffProfileForm(request.POST or None, instance=request.user, initial={"phone": account.phone})
+    can_edit_name = request.user.is_superuser or has_cap(request.user, "manage_users")
+    form = StaffProfileForm(request.POST or None, request.FILES or None, instance=request.user,
+                            initial={"phone": account.phone}, can_edit_name=can_edit_name)
     if request.method == "POST" and form.is_valid():
         form.save()
         account.phone = form.cleaned_data["phone"]
-        account.save(update_fields=["phone"])
+        if form.cleaned_data.get("photo") and hasattr(form.cleaned_data["photo"], "read"):
+            account.photo = form.cleaned_data["photo"]
+        elif form.cleaned_data.get("remove_photo"):
+            account.photo = None
+        account.save()
         member = getattr(request.user, "member_profile", None)
         if member and form.cleaned_data["email"] and member.email != form.cleaned_data["email"]:
             member.email = form.cleaned_data["email"]
             member.save(update_fields=["email"])
         messages.success(request, "Your details were saved.")
         return redirect("profile")
-    return render(request, "core/profile.html", {"form": form, "account": account})
+    return render(request, "core/profile.html", {"form": form, "account": account, "can_edit_name": can_edit_name})
+
+
+def my_photo(request):
+    from .photos import photo_response
+
+    return photo_response(AccountProfile.for_user(request.user).photo)

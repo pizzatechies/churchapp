@@ -353,3 +353,120 @@ class ChurchLogoIconTests(ChurchTestCase):
                 page = self.save_settings(logo=self.logo(fmt=fmt, name=name))
                 self.assertContains(page, "Upload the icon as a PNG file.", msg_prefix=fmt)
                 self.assertFalse(ChurchProfile.get().logo)
+
+
+def jpeg_with_location(size=(1200, 800), color=(30, 120, 200)):
+    """A phone-style photo: landscape JPEG carrying camera details and a GPS location."""
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGB", size, color)
+    exif = Image.Exif()
+    exif[0x010F] = "PhoneMaker"  # camera make
+    exif.get_ifd(0x8825).update({1: "S", 2: (1.0, 17.0, 0.0), 3: "E", 4: (36.0, 49.0, 0.0)})  # GPS: Nairobi
+    out = io.BytesIO()
+    image.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+@override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home", APP_NAME="Ecclesia Connect")
+class MemberPhotoTests(ChurchTestCase):
+    """Members add their own photo and change their personal details; the church's records stay with the office."""
+
+    def setUp(self):
+        from datetime import date
+
+        from core.models import AccountProfile
+        from members import services
+        from members.models import Member
+
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        self.member = Member.objects.create(first_name="Njeri", last_name="Mwangi", gender=Member.FEMALE, date_of_birth=date(1994, 5, 1))
+        self.user = services.set_portal_account(self.member, "njeri", "a-good-pass-123")
+        AccountProfile.password_set_by_someone_else(self.user, False)
+        self.client.force_login(self.user)
+
+    def test_member_adds_a_photo_and_its_hidden_details_are_removed(self):
+        import io
+
+        from PIL import Image
+
+        with override_settings(MEDIA_ROOT=self.media):
+            page = self.client.post("/profile/", {
+                "phone": "0712 345 678", "first_name": "Changed", "gender": "male",
+                "photo": SimpleUploadedFile("me.jpg", jpeg_with_location(), content_type="image/jpeg"),
+            }, follow=True)
+            self.assertContains(page, "Your details were updated.")
+            self.member.refresh_from_db()
+            # Personal details change; the church's records don't.
+            self.assertEqual((self.member.phone, self.member.first_name, self.member.gender), ("0712 345 678", "Njeri", "female"))
+            self.assertTrue(self.member.photo.name.startswith("photos/church_test/") and self.member.photo.name.endswith(".jpg"))
+            response = self.client.get("/profile/photo/")
+            self.assertEqual((response.status_code, response["Content-Type"]), (200, "image/jpeg"))
+            self.assertIn("private", response["Cache-Control"])
+            photo = Image.open(io.BytesIO(b"".join(response.streaming_content)))
+            self.assertEqual(photo.size, (512, 512))  # cropped to a square
+            self.assertEqual(len(photo.getexif()), 0)  # no camera details, no location
+            self.assertContains(self.client.get("/profile/"), 'src="/profile/photo/?v=')
+            # Removing it.
+            self.client.post("/profile/", {"phone": "0712 345 678", "remove_photo": "on"})
+            self.member.refresh_from_db()
+            self.assertFalse(self.member.photo)
+            self.assertEqual(self.client.get("/profile/photo/").status_code, 404)
+
+    def test_files_that_arent_photos_are_refused(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            page = self.client.post("/profile/", {"photo": SimpleUploadedFile("me.jpg", b"not a photo", content_type="image/jpeg")})
+            self.assertContains(page, "Upload a valid image")
+            self.member.refresh_from_db()
+            self.assertFalse(self.member.photo)
+
+
+class StaffPhotoAndNameTests(ChurchTestCase):
+    """Staff add their own photo and change their email and phone; names are for administrators."""
+
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+
+    def test_staff_change_personal_details_and_photo_but_not_their_name(self):
+        from core.models import AccountProfile
+
+        self.client.force_login(self.treasurer)
+        self.assertContains(self.client.get(reverse("profile")), "Ask an administrator to change your name.")
+        with override_settings(MEDIA_ROOT=self.media):
+            self.client.post(reverse("profile"), {"first_name": "Someone", "last_name": "Else", "email": "t@example.org", "phone": "0700 111 222",
+                                                  "photo": SimpleUploadedFile("me.jpg", jpeg_with_location(), content_type="image/jpeg")})
+            self.treasurer.refresh_from_db()
+            account = AccountProfile.for_user(self.treasurer)
+            self.assertEqual((self.treasurer.first_name, self.treasurer.email, account.phone), ("", "t@example.org", "0700 111 222"))
+            self.assertTrue(account.photo)
+            self.assertEqual(self.client.get(reverse("my_photo"))["Content-Type"], "image/jpeg")
+            self.assertContains(self.client.get(reverse("dashboard")), 'class="avatar avatar-photo avatar-sm"')
+
+    def test_administrators_change_their_own_name(self):
+        admin = self.users["Administrator"]
+        self.client.force_login(admin)
+        self.client.post(reverse("profile"), {"first_name": "Grace", "last_name": "Achieng", "email": "admin@example.org", "phone": ""})
+        admin.refresh_from_db()
+        self.assertEqual((admin.first_name, admin.last_name), ("Grace", "Achieng"))
+
+    def test_office_sets_a_members_photo_and_only_register_viewers_see_it(self):
+        from members.models import Member
+
+        member = Member.objects.create(first_name="Otieno", last_name="Omondi", gender=Member.MALE)
+        with override_settings(MEDIA_ROOT=self.media):
+            from core.permissions import SECRETARY
+
+            self.client.force_login(self.users[SECRETARY])
+            data = {"first_name": "Otieno", "last_name": "Omondi", "gender": "male", "status": member.status, "country": "Kenya",
+                    "photo": SimpleUploadedFile("o.png", jpeg_with_location(), content_type="image/jpeg")}
+            self.client.post(reverse("members:member_edit", args=[member.pk]), data)
+            member.refresh_from_db()
+            self.assertTrue(member.photo)
+            self.assertEqual(self.client.get(reverse("members:member_photo", args=[member.pk])).status_code, 200)
+            self.assertContains(self.client.get(member.get_absolute_url()), f"/members/{member.pk}/photo/?v=")
+            self.client.force_login(self.counter)  # offering counters don't see the membership register
+            self.assertEqual(self.client.get(reverse("members:member_photo", args=[member.pk])).status_code, 403)
