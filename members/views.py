@@ -535,5 +535,6 @@ def congregation_snapshot():
         "stats": stats,
         "pending_requests": GroupMembership.objects.filter(status=GroupMembership.PENDING).select_related("member", "group")[:6],
         "latest_sermons": Sermon.objects.all()[:4],
+        "upcoming_events": Event.upcoming()[:5],
         "new_inductions": GroupMembership.objects.filter(status=GroupMembership.ACTIVE, inducted_on__gte=today().replace(day=1)).count(),
     }

@@ -7,7 +7,7 @@ groups, browse fellowships and listen to sermons).
 """
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from datetime import timezone as dt_timezone
 from urllib.parse import quote, urlsplit
 
@@ -408,6 +408,15 @@ class Sermon(models.Model):
         return bool(self.video_url or self.audio_file or self.video_file)
 
 
+def nth_weekday(year, month, weekday, n):
+    """The date of the nth weekday of a month (n = 1 to 4, or -1 for the last one)."""
+    if n > 0:
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
 def clock(t):
     """9:30 am, 8:00 pm (the way the church's website writes times)."""
     return f"{t.hour % 12 or 12}:{t.minute:02d} {'pm' if t.hour >= 12 else 'am'}"
@@ -424,15 +433,18 @@ def clock_range(start, end):
 
 class Event(models.Model):
     """
-    A gathering members see in the members app: a weekly service or meeting, or an event on one date.
+    A gathering members see in the members app: a weekly or monthly service or meeting, or an event on
+    one date or over a few days (a conference, a camp).
 
     Events either come from the church's website (source_key is set, and members/website_events.py keeps
     them the same as the website) or are added in the admin app.
     """
 
     WEEKLY = "weekly"
+    MONTHLY = "monthly"
     ONCE = "once"
-    REPEAT_CHOICES = [(WEEKLY, "Every week"), (ONCE, "On one date")]
+    REPEAT_CHOICES = [(WEEKLY, "Every week"), (MONTHLY, "Every month"), (ONCE, "On a date, or over a few days")]
+    WEEKS = [(1, "First"), (2, "Second"), (3, "Third"), (4, "Fourth"), (-1, "Last")]
     WEEKDAYS = [(0, "Monday"), (1, "Tuesday"), (2, "Wednesday"), (3, "Thursday"), (4, "Friday"), (5, "Saturday"), (6, "Sunday")]
 
     title = models.CharField(max_length=120)
@@ -440,7 +452,13 @@ class Event(models.Model):
     description = models.TextField(blank=True)
     repeat = models.CharField("Happens", max_length=10, choices=REPEAT_CHOICES, default=WEEKLY)
     weekday = models.PositiveSmallIntegerField("Day", choices=WEEKDAYS, null=True, blank=True)
-    date = models.DateField(null=True, blank=True, help_text="For an event on one date.")
+    week_of_month = models.SmallIntegerField(
+        "Which week", choices=WEEKS, null=True, blank=True, help_text="For a monthly event, e.g. the first Sunday of every month.",
+    )
+    date = models.DateField(null=True, blank=True, help_text="The day it happens, or its first day.")
+    end_date = models.DateField(
+        "Last day", null=True, blank=True, help_text="Only for an event over several days, such as a conference or a camp.",
+    )
     start_time = models.TimeField("Starts")
     end_time = models.TimeField("Ends", null=True, blank=True)
     is_online = models.BooleanField("Held online", default=False)
@@ -473,6 +491,10 @@ class Event(models.Model):
 
     # ------------------------------------------------------------- when it happens
     @property
+    def is_multi_day(self):
+        return self.repeat == self.ONCE and bool(self.date and self.end_date and self.end_date > self.date)
+
+    @property
     def duration(self):
         if not self.end_time:
             return timedelta(hours=1)
@@ -487,11 +509,25 @@ class Event(models.Model):
             if not self.date:
                 return None
             start = datetime.combine(self.date, self.start_time, tzinfo=tz)
-            end = start + self.duration
+            if self.is_multi_day:
+                end = datetime.combine(self.end_date, self.end_time or time(23, 59), tzinfo=tz)
+            else:
+                end = start + self.duration
             return (start, end) if end > now else None
         if self.weekday is None:
             return None
         local = timezone.localtime(now, tz).date()
+        if self.repeat == self.MONTHLY:
+            if not self.week_of_month:
+                return None
+            year, month = (local.year, local.month - 1) if local.month > 1 else (local.year - 1, 12)  # last month's first
+            for _ in range(4):
+                start = datetime.combine(nth_weekday(year, month, self.weekday, self.week_of_month), self.start_time, tzinfo=tz)
+                end = start + self.duration
+                if end > now:
+                    return start, end
+                year, month = (year, month + 1) if month < 12 else (year + 1, 1)
+            return None
         day = local + timedelta(days=(self.weekday - local.weekday()) % 7 - 7)  # last week's, in case it's still on
         for _ in range(3):
             start = datetime.combine(day, self.start_time, tzinfo=tz)
@@ -512,9 +548,14 @@ class Event(models.Model):
                 event.start, event.end = occ
                 event.live = event.start <= now
                 event.at_label = clock(timezone.localtime(event.start).time())
-                event.until_label = clock(timezone.localtime(event.end).time())
+                event.until_label = event.until_text(event.start, event.end)
                 events.append(event)
         return sorted(events, key=lambda e: (not e.live, e.start, e.position))
+
+    def until_text(self, start, end):
+        """9:00 pm, or Sun 2:00 pm when it ends on another day."""
+        start, end = timezone.localtime(start), timezone.localtime(end)
+        return clock(end.time()) if start.date() == end.date() else f"{end:%a} {clock(end.time())}"
 
     @property
     def day_badge(self):
@@ -525,14 +566,41 @@ class Event(models.Model):
 
     @property
     def day_label(self):
-        """Every Sunday, or Saturday 14 February 2027."""
+        """Every Sunday, First Sunday of every month, Saturday 14 February 2027 or Friday 12 – Sunday 14 June 2027."""
         if self.repeat == self.ONCE:
-            return f"{self.date:%A} {self.date.day} {self.date:%B %Y}" if self.date else ""
-        return f"Every {self.get_weekday_display()}" if self.weekday is not None else ""
+            if not self.date:
+                return ""
+            if self.is_multi_day:
+                first, last = self.date, self.end_date
+                if (first.year, first.month) == (last.year, last.month):
+                    return f"{first:%A} {first.day} – {last:%A} {last.day} {last:%B %Y}"
+                if first.year == last.year:
+                    return f"{first:%A} {first.day} {first:%B} – {last:%A} {last.day} {last:%B %Y}"
+                return f"{first:%A} {first.day} {first:%B %Y} – {last:%A} {last.day} {last:%B %Y}"
+            return f"{self.date:%A} {self.date.day} {self.date:%B %Y}"
+        if self.weekday is None:
+            return ""
+        if self.repeat == self.MONTHLY:
+            return f"{self.get_week_of_month_display()} {self.get_weekday_display()} of every month" if self.week_of_month else ""
+        return f"Every {self.get_weekday_display()}"
 
     @property
     def time_label(self):
+        if self.is_multi_day:
+            if self.end_time:
+                return f"{clock(self.start_time)} {self.date:%a} – {clock(self.end_time)} {self.end_date:%a}"
+            return f"From {clock(self.start_time)} {self.date:%a}"
         return clock_range(self.start_time, self.end_time)
+
+    @property
+    def repeat_label(self):
+        if self.repeat == self.WEEKLY:
+            return "Every week"
+        if self.repeat == self.MONTHLY:
+            return "Every month"
+        if self.is_multi_day:
+            return f"{(self.end_date - self.date).days + 1} days"
+        return "One date"
 
     def status_label(self, now=None):
         """Happening now · until 12:30 pm / Starts in 20 min / Tonight at 8:00 pm / Tomorrow at 9:30 am / Sunday at 9:30 am."""
@@ -542,7 +610,7 @@ class Event(models.Model):
             return ""
         start, end = occ
         if start <= now:
-            return f"Happening now · until {clock(timezone.localtime(end).time())}"
+            return f"Happening now · until {self.until_text(start, end)}"
         minutes = int((start - now).total_seconds() // 60)
         at = clock(timezone.localtime(start).time())
         if minutes < 60:
@@ -610,7 +678,12 @@ class Event(models.Model):
             return None
         stamp = lambda d: d.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
         byday = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"][start.astimezone(dt_timezone.utc).weekday()]
-        return stamp(start), stamp(end), (f"RRULE:FREQ=WEEKLY;BYDAY={byday}" if self.repeat == self.WEEKLY else "")
+        rule = ""
+        if self.repeat == self.WEEKLY:
+            rule = f"RRULE:FREQ=WEEKLY;BYDAY={byday}"
+        elif self.repeat == self.MONTHLY:
+            rule = f"RRULE:FREQ=MONTHLY;BYDAY={self.week_of_month}{byday}"
+        return stamp(start), stamp(end), rule
 
     def google_calendar_url(self, church_name="", now=None):
         times = self._calendar_times(now)

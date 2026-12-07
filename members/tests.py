@@ -404,6 +404,42 @@ class EventTimeTests(ChurchTestCase):
         self.assertIn("recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DTU", url)
 
 
+    def test_monthly_events(self):
+        from datetime import time
+
+        from members.models import Event, nth_weekday
+
+        self.assertEqual(nth_weekday(2026, 12, 6, 1), date(2026, 12, 6))    # first Sunday of December 2026
+        self.assertEqual(nth_weekday(2026, 12, 4, -1), date(2026, 12, 25))  # last Friday
+        self.assertEqual(nth_weekday(2027, 2, 0, 4), date(2027, 2, 22))     # fourth Monday
+        communion = Event.objects.create(title="Holy Communion", repeat=Event.MONTHLY, weekday=6, week_of_month=1,
+                                         start_time=time(9, 30), end_time=time(12, 30))
+        self.assertEqual((communion.day_label, communion.repeat_label), ("First Sunday of every month", "Every month"))
+        self.assertEqual(communion.occurrence(self.at("2026-12-06T10:00"))[0], self.at("2026-12-06T09:30"))  # on now
+        self.assertEqual(communion.occurrence(self.at("2026-12-06T13:00"))[0], self.at("2027-01-03T09:30"))  # next month's
+        self.assertIn("RRULE:FREQ=MONTHLY;BYDAY=1SU\r\n", communion.ics(now=self.at("2026-12-07T12:00")))
+        overnight = Event.objects.create(title="Night of prayer", repeat=Event.MONTHLY, weekday=4, week_of_month=-1, start_time=time(22))
+        self.assertEqual(overnight.status_label(self.at("2026-12-07T12:00")), "Fri 25 Dec at 10:00 pm")
+
+    def test_events_over_several_days(self):
+        from datetime import time
+
+        from members.models import Event
+
+        camp = Event.objects.create(title="Youth camp", repeat=Event.ONCE, date=date(2026, 12, 11), end_date=date(2026, 12, 13),
+                                    start_time=time(18), end_time=time(14), location="Naivasha")
+        self.assertEqual(camp.day_label, "Friday 11 – Sunday 13 December 2026")
+        self.assertEqual((camp.time_label, camp.repeat_label), ("6:00 pm Fri – 2:00 pm Sun", "3 days"))
+        self.assertEqual(camp.status_label(self.at("2026-12-12T09:00")), "Happening now · until Sun 2:00 pm")
+        self.assertIsNone(camp.occurrence(self.at("2026-12-13T15:00")))  # over
+        ics = camp.ics(now=self.at("2026-12-07T12:00"))
+        self.assertIn("DTSTART:20261211T150000Z\r\nDTEND:20261213T110000Z\r\n", ics)
+        self.assertNotIn("RRULE", ics)
+        Event.objects.filter(pk=camp.pk).update(date=date(2026, 12, 30), end_date=date(2027, 1, 2))
+        camp.refresh_from_db()
+        self.assertEqual(camp.day_label, "Wednesday 30 December 2026 – Saturday 2 January 2027")
+
+
 @override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home")
 class MembersAppEventsTests(ChurchTestCase):
     def setUp(self):
@@ -499,3 +535,29 @@ class AdminEventsTests(ChurchTestCase):
         self.assertEqual((event.day_label, event.join_label), ("Every Friday", "Join on Zoom"))
         self.client.force_login(self.treasurer)
         self.assertEqual(self.client.get(reverse("members:event_list")).status_code, 403)
+
+    def test_monthly_and_multi_day_events_and_the_dashboard(self):
+        from core.permissions import SECRETARY
+        from members.models import Event
+
+        self.client.force_login(self.users[SECRETARY])
+        base = {"start_time": "09:30", "end_time": "12:30", "is_published": "on"}
+        page = self.client.post(reverse("members:event_create"), {**base, "title": "Communion", "repeat": "monthly", "weekday": "6"})
+        self.assertContains(page, "Choose which week of the month")
+        self.client.post(reverse("members:event_create"), {**base, "title": "Communion", "repeat": "monthly", "weekday": "6",
+                                                          "week_of_month": "1", "date": "2027-01-01"})
+        communion = Event.objects.get(title="Communion")
+        self.assertEqual((communion.day_label, communion.date), ("First Sunday of every month", None))  # a stray date is dropped
+        first = date.today() + timedelta(days=10)
+        page = self.client.post(reverse("members:event_create"), {**base, "title": "Conference", "repeat": "once",
+                                                                 "date": first.isoformat(), "end_date": (first - timedelta(days=1)).isoformat()})
+        self.assertContains(page, "The last day can&#x27;t be before the first day.")
+        self.client.post(reverse("members:event_create"), {**base, "title": "Conference", "repeat": "once", "weekday": "2",
+                                                          "date": first.isoformat(), "end_date": (first + timedelta(days=2)).isoformat()})
+        conference = Event.objects.get(title="Conference")
+        self.assertEqual((conference.repeat_label, conference.weekday), ("3 days", None))
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, "Coming up")
+        self.assertContains(dashboard, f'href="{reverse("members:event_create")}"')
+        self.assertContains(dashboard, "Communion")
+        self.assertContains(dashboard, "Conference")

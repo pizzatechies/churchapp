@@ -46,7 +46,7 @@ It defaults to **Kenya** (Kenya Shillings, M-Pesa, PAYE/NSSF/SHIF/Housing Levy p
 - **Groups & fellowships**: fellowships, ministries/departments, home cells, choirs & worship teams, classes and committees with meeting day/time/place, leaders (chair, assistant, secretary, treasurer, patron).
 - **Induction**: induct one member from their profile or many at once from the group page; the system lists only eligible people and explains any refusal. Members' **requests to join** from the members app arrive in a queue for approval.
 - **Sermons**: upload audio, video and notes/slides, or link YouTube/Vimeo/Facebook; publish to the members app. Media streams with seeking support (HTTP range requests).
-- **Events**: Sunday services, weekly meetings and one-date events, held in person (with a map link) or online (Google Meet, Zoom, YouTube), with an order of service and "what to expect". Link the church website's events page and the members app shows the same events, checked every hour; or add them by hand.
+- **Events**: Sunday services, weekly and monthly meetings ("first Sunday of every month"), and events on one date or over several days (conferences, camps), held in person (with a map link) or online (Google Meet, Zoom, YouTube), with an order of service and "what to expect". Link the church website's events page and the members app shows the same events, checked every hour; or add them by hand.
 - **Members app logins**: create a member's login from their profile; staff logins and member logins are kept apart.
 
 ### Ecclesia Connect (Members app)

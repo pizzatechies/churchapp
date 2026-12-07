@@ -26,5 +26,13 @@
     </div>
   </div>
   {% endif %}
+  {% if caps.manage_events %}
+  <div class="col-lg-4">
+    <div class="card h-100 table-card"><div class="card-header d-flex justify-content-between"><span><i class="bi bi-calendar-event text-gold"></i> Coming up</span><span class="small fw-normal"><a href="{% url 'members:event_create' %}">Add event</a> · <a href="{% url 'members:event_list' %}">All</a></span></div>
+      <table class="table table-sm">{% for e in c.upcoming_events %}<tr data-href="{% url 'members:event_edit' e.pk %}"><td><a href="{% url 'members:event_edit' e.pk %}">{{ e.title }}</a><div class="small text-body-secondary">{{ e.day_label }}</div></td><td class="small text-nowrap text-end">{% if e.live %}<span class="text-success fw-semibold">On now</span>{% else %}{{ e.start|date:"D j M" }}<div class="text-body-secondary">{{ e.at_label }}</div>{% endif %}</td></tr>
+      {% empty %}<tr><td class="small text-body-secondary p-3">No events yet. <a href="{% url 'members:event_create' %}">Add your services and meetings</a> so members see them in their app.</td></tr>{% endfor %}</table>
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endwith %}

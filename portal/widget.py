@@ -40,7 +40,7 @@ def widget_data(request):
                 "start": _ms(start),
                 "end": _ms(end),
                 "at": clock(local.time()),
-                "until": clock(timezone.localtime(end).time()),
+                "until": event.until_text(start, end),
                 "day": f"{local:%a}",
                 "date": f"{local.day} {local:%b}",
                 "where": f"Online · {event.online_label}" if event.is_online else event.location,

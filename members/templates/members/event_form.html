@@ -20,8 +20,10 @@
   <div class="card mb-3"><div class="card-body"><div class="row">
     {% include "includes/field.html" with field=form.title col="col-md-8" %}
     {% include "includes/field.html" with field=form.repeat col="col-md-4" %}
+    {% include "includes/field.html" with field=form.week_of_month col="col-md-4" %}
     {% include "includes/field.html" with field=form.weekday col="col-md-4" %}
     {% include "includes/field.html" with field=form.date col="col-md-4" %}
+    {% include "includes/field.html" with field=form.end_date col="col-md-4" %}
     {% include "includes/field.html" with field=form.start_time col="col-6 col-md-2" %}
     {% include "includes/field.html" with field=form.end_time col="col-6 col-md-2" %}
     {% include "includes/field.html" with field=form.summary col="col-12" %}
@@ -49,16 +51,17 @@
 {% endblock %}
 {% block scripts %}
 <script>
-  // Show the day for weekly events and the date for one-date events.
+  // Weekly: the day. Monthly: which week and the day. A date: the date, and the last day for longer events.
   (function () {
     var repeat = document.getElementById("id_repeat");
     if (!repeat) return;
-    function wrap(id) { var el = document.getElementById(id); return el && el.closest("[class*='col']"); }
+    function show(id, on) { var el = document.getElementById(id), box = el && el.closest("[class*='col']"); if (box) box.hidden = !on; }
     function update() {
-      var weekly = repeat.value === "weekly";
-      var day = wrap("id_weekday"), date = wrap("id_date");
-      if (day) day.hidden = !weekly;
-      if (date) date.hidden = weekly;
+      var once = repeat.value === "once";
+      show("id_weekday", !once);
+      show("id_week_of_month", repeat.value === "monthly");
+      show("id_date", once);
+      show("id_end_date", once);
     }
     repeat.addEventListener("change", update);
     update();

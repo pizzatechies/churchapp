@@ -118,13 +118,14 @@ class SermonForm(StyledModelForm):
 class EventForm(StyledModelForm):
     class Meta:
         model = Event
-        fields = ["title", "summary", "description", "repeat", "weekday", "date", "start_time", "end_time", "is_online",
+        fields = ["title", "summary", "description", "repeat", "weekday", "week_of_month", "date", "end_date", "start_time", "end_time", "is_online",
                   "join_url", "location", "map_url", "programme", "what_to_expect", "is_featured", "is_published"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
             "programme": forms.Textarea(attrs={"rows": 3}),
             "what_to_expect": forms.Textarea(attrs={"rows": 3}),
             "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "start_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
             "end_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
         }
@@ -141,13 +142,27 @@ class EventForm(StyledModelForm):
         data = super().clean()
         if self.instance.from_website:
             return data
-        if data.get("repeat") == Event.WEEKLY and data.get("weekday") is None:
-            self.add_error("weekday", "Choose the day it happens each week.")
-        if data.get("repeat") == Event.ONCE:
-            if not data.get("date"):
+        repeat = data.get("repeat")
+        if repeat in (Event.WEEKLY, Event.MONTHLY) and data.get("weekday") is None:
+            self.add_error("weekday", "Choose the day it happens each week." if repeat == Event.WEEKLY else "Choose the day.")
+        if repeat == Event.MONTHLY and not data.get("week_of_month"):
+            self.add_error("week_of_month", "Choose which week of the month, e.g. the first.")
+        if repeat == Event.ONCE:
+            first, last = data.get("date"), data.get("end_date")
+            if not first:
                 self.add_error("date", "Choose the date.")
-            elif not self.instance.pk and data["date"] < today():
+            elif not self.instance.pk and (last or first) < today():
                 self.add_error("date", "That date has passed.")
+            elif last and last < first:
+                self.add_error("end_date", "The last day can't be before the first day.")
+            elif last == first:
+                data["end_date"] = None
+        if repeat != Event.ONCE:
+            data["date"] = data["end_date"] = None
+        if repeat != Event.MONTHLY:
+            data["week_of_month"] = None
+        if repeat == Event.ONCE:
+            data["weekday"] = None
         if data.get("is_online") and not data.get("join_url"):
             self.add_error("join_url", "Add the link people use to join.")
         return data

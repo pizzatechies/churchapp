@@ -25,7 +25,7 @@
         {% endif %}
         <ul class="event-chips">
           <li><i class="bi bi-clock"></i> {{ e.time_label }}</li>
-          <li><i class="bi bi-arrow-repeat"></i> {% if e.repeat == "weekly" %}Every week{% else %}One date{% endif %}</li>
+          <li><i class="bi bi-arrow-repeat"></i> {{ e.repeat_label }}</li>
           {% if e.is_online %}<li class="is-online"><i class="bi bi-camera-video"></i> Online · {{ e.online_label }}</li>{% elif e.location %}<li><i class="bi bi-geo-alt"></i> {{ e.location }}</li>{% endif %}
         </ul>
         {% if e.expect_items %}
