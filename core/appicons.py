@@ -17,6 +17,7 @@ Without a logo the address sends the browser to the standard Ecclesia icon.
 """
 
 import io
+import math
 from collections import OrderedDict
 
 from django.contrib.auth.decorators import login_not_required
@@ -29,9 +30,26 @@ from django.views.decorators.cache import cache_control
 from .models import ChurchProfile
 
 SIZES = {32, 180, 192, 512, 1024}
-# Share of the square the logo may fill.
-VARIANTS = {"any": 0.86, "apple": 0.86, "maskable": 0.62, "foreground": 0.56}
+# How big the logo is drawn: "any" and "apple" fit its longer side into this share of the square;
+# "maskable" and "foreground" fit its diagonal into the circle Android may cut the icon to, so no
+# corner of the logo is cut off (80% of the icon for maskable, two thirds for adaptive layers).
+VARIANTS = {"any": 0.86, "apple": 0.86, "maskable": 0.78, "foreground": 0.64}
+ROUND_VARIANTS = {"maskable", "foreground"}
 BACKGROUND = (255, 255, 255, 255)
+
+
+def trim(logo):
+    """The logo without empty margins (transparent or white), so it fills the icon."""
+    from PIL import Image, ImageChops
+
+    box = logo.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+    if box:
+        logo = logo.crop(box)
+    flat = Image.new("RGB", logo.size, (255, 255, 255))
+    flat.paste(logo, mask=logo.getchannel("A"))
+    ink = ImageChops.difference(flat, Image.new("RGB", logo.size, (255, 255, 255))).convert("L")
+    box = ink.point(lambda v: 255 if v > 16 else 0).getbbox()
+    return logo.crop(box) if box else logo
 
 _rendered = OrderedDict()
 _RENDERED_MAX = 64
@@ -56,8 +74,11 @@ def render(profile, variant, size):
     with profile.logo.open("rb") as f:
         logo = Image.open(f)
         logo = ImageOps.exif_transpose(logo).convert("RGBA")
-    box = max(1, round(size * VARIANTS[variant]))
-    logo.thumbnail((box, box), Image.Resampling.LANCZOS)
+    logo = trim(logo)
+    room = size * VARIANTS[variant]
+    longest = math.hypot(logo.width, logo.height) if variant in ROUND_VARIANTS else max(logo.width, logo.height)
+    scale = room / longest
+    logo = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0) if variant == "foreground" else BACKGROUND)
     canvas.alpha_composite(logo, ((size - logo.width) // 2, (size - logo.height) // 2))
     if variant != "foreground":

@@ -324,6 +324,24 @@ class ChurchLogoIconTests(ChurchTestCase):
             with override_settings(ROOT_URLCONF="config.urls_portal", APP_NAME="Ecclesia Connect"):
                 self.assertEqual(self.client.get("/app-icon/apple-180.png")["X-Ecclesia-Icon"], "church")
 
+    def test_empty_margins_are_trimmed_so_the_logo_fills_the_icon(self):
+        import io
+
+        from PIL import Image
+
+        for background in [(0, 0, 0, 0), (255, 255, 255, 255)]:  # transparent and white margins
+            picture = Image.new("RGBA", (1000, 1000), background)
+            picture.paste((200, 30, 30, 255), (400, 300, 600, 700))  # a 200x400 logo in the middle
+            out = io.BytesIO()
+            picture.save(out, "PNG")
+            with override_settings(MEDIA_ROOT=self.media):
+                self.save_settings(logo=SimpleUploadedFile("logo.png", out.getvalue(), content_type="image/png"))
+                self.client.logout()
+                icon = Image.open(io.BytesIO(self.client.get(reverse("app_icon", args=["any", 512])).content)).convert("RGB")
+            # The logo's height fills 86% of the icon instead of 40% of it.
+            self.assertEqual(icon.getpixel((256, 45)), (200, 30, 30), background)
+            self.assertEqual(icon.getpixel((256, 20)), (255, 255, 255), background)
+
     def test_only_png_icons_are_accepted(self):
         from core.models import ChurchProfile
 
