@@ -18,7 +18,7 @@ from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.urls import reverse
 from django.utils import timezone
 
-from core.photos import photo_upload_path
+from core.photos import photo_upload_path, poster_upload_path
 from core.utils import today
 
 
@@ -469,6 +469,11 @@ class Event(models.Model):
         blank=True, help_text="Optional. One part per line: time | name | note, e.g. 10:00 – 11:00 am | Worship | An hour of praise.",
     )
     what_to_expect = models.TextField(blank=True, help_text="Optional. One point per line.")
+    poster = models.ImageField(
+        upload_to=poster_upload_path, blank=True,
+        help_text="Optional. The event's flyer as a JPG or PNG picture, like the one you share on WhatsApp. "
+                  "Members see it in the app.",
+    )
     is_featured = models.BooleanField("Highlight it", default=False)
     is_published = models.BooleanField("Shown to members", default=True)
     source_key = models.CharField(max_length=120, blank=True, editable=False, help_text="Set for events that come from the church's website.")
@@ -488,6 +493,12 @@ class Event(models.Model):
     @property
     def from_website(self):
         return bool(self.source_key)
+
+    @property
+    def poster_version(self):
+        from core.photos import version
+
+        return version(self.poster)
 
     # ------------------------------------------------------------- when it happens
     @property

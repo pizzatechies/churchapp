@@ -34,7 +34,7 @@
     <tbody>
     {% for e in events %}
       <tr data-href="{% url 'members:event_edit' e.pk %}">
-        <td><a href="{% url 'members:event_edit' e.pk %}">{{ e.title }}</a>{% if e.is_featured %} <i class="bi bi-star-fill text-gold" title="Highlighted"></i>{% endif %}{% if e.summary %}<div class="small text-body-secondary">{{ e.summary|truncatechars:90 }}</div>{% endif %}</td>
+        <td><a href="{% url 'members:event_edit' e.pk %}">{{ e.title }}</a>{% if e.is_featured %} <i class="bi bi-star-fill text-gold" title="Highlighted"></i>{% endif %}{% if e.poster %} <i class="bi bi-image text-body-secondary" title="Has a poster"></i>{% endif %}{% if e.summary %}<div class="small text-body-secondary">{{ e.summary|truncatechars:90 }}</div>{% endif %}</td>
         <td class="text-nowrap">{{ e.day_label }}<div class="small text-body-secondary">{{ e.time_label }}{% if e.live %} · <span class="text-success fw-semibold">on now</span>{% endif %}</div></td>
         <td class="small">{% if e.is_online %}<i class="bi bi-camera-video"></i> Online · {{ e.online_label }}{% elif e.location %}<i class="bi bi-geo-alt"></i> {{ e.location }}{% elif e.map_url %}<i class="bi bi-geo-alt"></i> Map link{% endif %}</td>
         <td class="small">{% if e.from_website %}<span class="badge text-bg-light border"><i class="bi bi-globe"></i> Website</span>{% else %}Added here{% endif %}</td>

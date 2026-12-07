@@ -515,17 +515,29 @@ def event_list(request):
 @require_cap("manage_events")
 def event_edit(request, pk=None):
     event = get_object_or_404(Event, pk=pk) if pk else None
-    form = EventForm(request.POST or None, instance=event)
+    old_poster = event.poster.name if event and event.poster else ""
+    form = EventForm(request.POST or None, request.FILES or None, instance=event)
     if request.method == "POST":
         if "delete" in request.POST and event and not event.from_website:
+            if event.poster:
+                event.poster.delete(save=False)
             event.delete()
             messages.success(request, "Event deleted.")
             return redirect("members:event_list")
         if form.is_valid():
             event = form.save()
+            if old_poster and old_poster != (event.poster.name if event.poster else ""):
+                event.poster.storage.delete(old_poster)  # replaced or removed: don't keep the old file
             messages.success(request, "Event saved." + (" Members can see it in the members app." if event.is_published else " Members can't see it."))
             return redirect("members:event_list")
     return render(request, "members/event_form.html", {"form": form, "event": event})
+
+
+@require_cap("manage_events")
+def event_poster(request, pk):
+    from core.photos import photo_response
+
+    return photo_response(get_object_or_404(Event, pk=pk).poster)
 
 
 def congregation_snapshot():

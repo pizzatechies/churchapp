@@ -4,7 +4,7 @@ from django.db.models import Q
 
 from core.forms import StyledForm, StyledModelForm
 from core.models import ChurchProfile
-from core.photos import PhotoFormMixin
+from core.photos import ACCEPT, PhotoFormMixin, clean_image_upload, process_poster
 from core.utils import today
 
 from .models import Event, Group, GroupMembership, Member, Sermon
@@ -119,7 +119,7 @@ class EventForm(StyledModelForm):
     class Meta:
         model = Event
         fields = ["title", "summary", "description", "repeat", "weekday", "week_of_month", "date", "end_date", "start_time", "end_time", "is_online",
-                  "join_url", "location", "map_url", "programme", "what_to_expect", "is_featured", "is_published"]
+                  "join_url", "location", "map_url", "programme", "what_to_expect", "poster", "is_featured", "is_published"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
             "programme": forms.Textarea(attrs={"rows": 3}),
@@ -133,13 +133,26 @@ class EventForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk and self.instance.from_website:
-            # It comes from the church's website: change it there. Only whether members see it is set here.
+            # It comes from the church's website: change it there. Its poster and whether members see it are set here.
             for name in list(self.fields):
-                if name != "is_published":
+                if name not in ("poster", "is_published"):
                     del self.fields[name]
+        poster = self.fields["poster"]
+        poster.widget = forms.FileInput(attrs={"accept": ACCEPT, "class": "form-control"})
+        poster.error_messages["invalid_image"] = "That file isn't a picture we can read. Use a JPG or PNG image."
+        self.fields["remove_poster"] = forms.BooleanField(required=False, label="Remove the poster")
+        self.fields["remove_poster"].widget.attrs["class"] = "form-check-input"
+
+    def clean_poster(self):
+        poster = self.cleaned_data.get("poster")
+        if poster and hasattr(poster, "content_type"):  # a new upload
+            return clean_image_upload(poster, process_poster)
+        return poster
 
     def clean(self):
         data = super().clean()
+        if data.get("remove_poster") and "poster" not in self.files:
+            data["poster"] = False
         if self.instance.from_website:
             return data
         repeat = data.get("repeat")

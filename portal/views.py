@@ -152,6 +152,13 @@ def events(request):
     return render(request, "portal/events.html", {"events": upcoming})
 
 
+@member_required
+def event_poster(request, pk):
+    from core.photos import photo_response
+
+    return photo_response(get_object_or_404(Event, pk=pk, is_published=True).poster)
+
+
 @login_not_required
 def event_calendar(request, token):
     """A calendar invite (.ics) for one event."""

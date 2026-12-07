@@ -24,6 +24,7 @@ urlpatterns = [
     path("events/", views.event_list, name="event_list"),
     path("events/new/", views.event_edit, name="event_create"),
     path("events/<int:pk>/", views.event_edit, name="event_edit"),
+    path("events/<int:pk>/poster/", views.event_poster, name="event_poster"),
     path("sermons/", views.sermon_list, name="sermon_list"),
     path("sermons/new/", views.sermon_edit, name="sermon_create"),
     path("sermons/<int:pk>/", views.sermon_edit, name="sermon_edit"),

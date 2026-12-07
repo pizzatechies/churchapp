@@ -390,3 +390,8 @@ img.avatar-photo { object-fit: cover; padding: 0; background: var(--app-border);
 .announcement-warning { background: var(--app-gold-soft); color: var(--app-gold-ink); }
 .announcement-danger { background: #fdecea; color: #8a1c12; }
 [data-bs-theme="dark"] .announcement-danger { background: #3b1512; color: #f4b4ab; }
+
+/* Event poster on the admin event form. */
+.event-poster-thumb { display: inline-block; width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px;
+  border: 1px solid var(--app-border); background: var(--app-accent-soft); }
+.event-poster-empty { display: inline-flex; align-items: center; justify-content: center; color: var(--bs-secondary-color); font-size: 1.6rem; }

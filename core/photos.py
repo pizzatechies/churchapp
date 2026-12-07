@@ -1,5 +1,6 @@
 """
-Profile photos for members (Member.photo) and staff logins (AccountProfile.photo).
+Profile photos for members (Member.photo) and staff logins (AccountProfile.photo), and event posters
+(Event.poster).
 
 Uploads are re-saved as a 512×512 JPEG: cropped to a square around the middle, turned the right
 way up, and stripped of everything else the file carried (camera details, the GPS location a phone
@@ -24,6 +25,42 @@ ACCEPT = "image/jpeg,image/png,image/webp"
 
 def photo_upload_path(instance, filename):
     return f"photos/{connection.schema_name}/{uuid.uuid4().hex[:16]}.jpg"
+
+
+def poster_upload_path(instance, filename):
+    return f"posters/{connection.schema_name}/{uuid.uuid4().hex[:16]}.jpg"
+
+
+POSTER_MAX_SIDE = 1600
+
+
+def process_poster(upload):
+    """A poster kept whole (not cropped), at most 1600 pixels on its long side, as a JPEG without hidden details."""
+    from PIL import Image, ImageOps
+
+    upload.seek(0)
+    image = Image.open(upload)
+    image = ImageOps.exif_transpose(image)
+    if image.mode in ("RGBA", "LA", "P"):
+        image = image.convert("RGBA")
+        background = Image.new("RGBA", image.size, (255, 255, 255, 255))
+        background.alpha_composite(image)
+        image = background
+    image = image.convert("RGB")
+    image.thumbnail((POSTER_MAX_SIDE, POSTER_MAX_SIDE), Image.Resampling.LANCZOS)  # never enlarges
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=85, optimize=True, progressive=True)
+    return ContentFile(out.getvalue(), name="poster.jpg")
+
+
+def clean_image_upload(upload, processor):
+    """Checks an uploaded picture and returns it processed; raises a ValidationError members can act on."""
+    if upload.size > MAX_MB * 1024 * 1024:
+        raise forms.ValidationError(f"The picture is too big: up to {MAX_MB} MB, please.")
+    try:
+        return processor(upload)
+    except Exception:  # noqa: BLE001 - anything Pillow can't read
+        raise forms.ValidationError("That file isn't a picture we can read. Use a JPG or PNG image.") from None
 
 
 def process(upload):

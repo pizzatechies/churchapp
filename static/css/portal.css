@@ -135,3 +135,22 @@ html.pip-active .sermon-player video { width: 100%; height: 100%; object-fit: co
 .event-checklist li { position: relative; padding: 2px 0 2px 24px; font-size: 0.9rem; }
 .event-checklist li::before { content: "\f633"; font-family: "bootstrap-icons"; position: absolute; left: 0; top: 2px; color: var(--bs-success); }
 .event-calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--app-border); padding-top: 12px; }
+
+/* Event posters: beside the details on wider screens, above them on phones; full size when tapped. */
+.event-poster { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #0b1d51;
+  margin-bottom: 14px; cursor: zoom-in; }
+.event-poster img { display: block; width: 100%; height: auto; }
+@media (min-width: 576px) {
+  .event-with-poster { display: flex; gap: 18px; align-items: flex-start; }
+  .event-with-poster .event-poster { flex: 0 0 38%; max-width: 260px; margin-bottom: 0; }
+  .event-with-poster .event-details { flex: 1 1 auto; min-width: 0; }
+}
+.next-event-poster { flex: 0 0 auto; display: block; width: 64px; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+.next-event-poster img { display: block; width: 100%; height: auto; }
+.poster-lightbox { position: fixed; inset: 0; z-index: 3000; background: rgba(4, 10, 30, 0.97); display: flex; align-items: center;
+  justify-content: center; padding: calc(16px + var(--app-safe-top)) 16px calc(16px + var(--app-safe-bottom)); cursor: zoom-out; }
+.poster-lightbox[hidden] { display: none; }
+.poster-lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.poster-lightbox-close { position: absolute; top: calc(10px + var(--app-safe-top)); right: 12px; width: 40px; height: 40px; border-radius: 50%;
+  border: 0; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 1.1rem; }
+html.poster-open, html.poster-open body { overflow: hidden; }

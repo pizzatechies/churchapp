@@ -277,6 +277,9 @@ def sync(url):
                     result.updated += 1
         if existing:
             result.removed = len(existing)
+            for event in existing.values():
+                if event.poster:
+                    event.poster.delete(save=False)
             Event.objects.filter(pk__in=[e.pk for e in existing.values()]).delete()
     return result
 

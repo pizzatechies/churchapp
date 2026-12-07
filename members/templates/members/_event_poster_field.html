@@ -1,0 +1,17 @@
+{# The poster upload on the event form. Needs `form` and `event`. #}
+<div class="card mb-3"><div class="card-header">Poster</div><div class="card-body">
+  <div class="d-flex gap-3 align-items-start">
+    {% if event.poster %}
+    <a href="{% url 'members:event_poster' event.pk %}?v={{ event.poster_version }}" target="_blank" rel="noopener" class="flex-shrink-0" title="Open the poster">
+      <img src="{% url 'members:event_poster' event.pk %}?v={{ event.poster_version }}" alt="Poster for {{ event.title }}" class="event-poster-thumb">
+    </a>
+    {% else %}<span class="event-poster-thumb event-poster-empty flex-shrink-0" aria-hidden="true"><i class="bi bi-image"></i></span>{% endif %}
+    <div class="flex-grow-1">
+      <label class="form-label" for="{{ form.poster.id_for_label }}">Poster image</label>
+      {{ form.poster }}
+      <div class="form-text">{{ form.poster.help_text }}</div>
+      {% if form.poster.errors %}<ul class="errorlist">{% for e in form.poster.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      {% if event.poster %}<div class="form-check mt-1">{{ form.remove_poster }} <label class="form-check-label" for="{{ form.remove_poster.id_for_label }}">{{ form.remove_poster.label }}</label></div>{% endif %}
+    </div>
+  </div>
+</div></div>

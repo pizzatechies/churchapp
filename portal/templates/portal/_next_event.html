@@ -9,6 +9,7 @@
       <div class="next-event-when" data-next-when>{{ e.status_label }}</div>
       {% if e.is_online %}<div class="next-event-where"><i class="bi bi-camera-video"></i> Online · {{ e.online_label }}</div>{% elif e.location %}<div class="next-event-where"><i class="bi bi-geo-alt"></i> {{ e.location }}</div>{% endif %}
     </div>
+    {% if e.poster %}<a class="next-event-poster" href="{% url 'portal:events' %}#event-{{ e.pk }}" aria-label="See the poster for {{ e.title }}"><img src="{% url 'portal:event_poster' e.pk %}?v={{ e.poster_version }}" alt=""></a>{% endif %}
   </div>
   <div class="d-flex flex-wrap gap-2 mt-3">
     {% if e.join_url %}<a class="btn btn-gold btn-sm" href="{{ e.join_url }}" target="_blank" rel="noopener noreferrer" data-external><i class="bi bi-camera-video"></i> {% if e.live %}{{ e.join_now_label }}{% else %}{{ e.join_label }}{% endif %}</a>{% endif %}

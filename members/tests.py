@@ -561,3 +561,121 @@ class AdminEventsTests(ChurchTestCase):
         self.assertContains(dashboard, f'href="{reverse("members:event_create")}"')
         self.assertContains(dashboard, "Communion")
         self.assertContains(dashboard, "Conference")
+
+
+def png_poster(size=(2400, 3600)):
+    import io
+
+    from PIL import Image
+
+    image = Image.new("RGBA", size, (30, 60, 180, 255))
+    image.paste((240, 200, 80, 0), (0, 0, size[0] // 2, size[1] // 10))  # a transparent corner
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+class EventPosterTests(ChurchTestCase):
+    """The office adds a poster to an event; members see it in the app."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        from datetime import time
+
+        from members.models import Event
+
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        self.event = Event.objects.create(title="Thursday Bible Study", weekday=3, start_time=time(20), end_time=time(21))
+        self.form = {"title": "Thursday Bible Study", "repeat": "weekly", "weekday": "3", "start_time": "20:00",
+                     "end_time": "21:00", "is_published": "on"}
+
+    def upload(self, data=None, name="poster.png", **extra):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return self.client.post(reverse("members:event_edit", args=[self.event.pk]), {
+            **self.form, **extra, "poster": SimpleUploadedFile(name, data or png_poster(), content_type="image/png"),
+        }, follow=True)
+
+    def test_adding_replacing_and_removing_a_poster(self):
+        import io
+        import os
+
+        from PIL import Image
+
+        from core.permissions import SECRETARY
+
+        self.client.force_login(self.users[SECRETARY])
+        with override_settings(MEDIA_ROOT=self.media):
+            self.assertContains(self.upload(), "Event saved.")
+            self.event.refresh_from_db()
+            first = self.event.poster.name
+            self.assertTrue(first.startswith("posters/church_test/") and first.endswith(".jpg"))
+            response = self.client.get(reverse("members:event_poster", args=[self.event.pk]))
+            self.assertEqual(response["Content-Type"], "image/jpeg")
+            poster = Image.open(io.BytesIO(b"".join(response.streaming_content)))
+            self.assertEqual(poster.size, (1067, 1600))  # whole, not cropped, at most 1600 pixels tall
+            self.assertContains(self.client.get(reverse("members:event_edit", args=[self.event.pk])), "Remove the poster")
+            # A new poster replaces the old file.
+            self.upload(png_poster((800, 1200)))
+            self.event.refresh_from_db()
+            self.assertNotEqual(self.event.poster.name, first)
+            self.assertFalse(os.path.exists(os.path.join(self.media, first)))
+            # Removing it.
+            second = self.event.poster.name
+            self.client.post(reverse("members:event_edit", args=[self.event.pk]), {**self.form, "remove_poster": "on"})
+            self.event.refresh_from_db()
+            self.assertFalse(self.event.poster)
+            self.assertFalse(os.path.exists(os.path.join(self.media, second)))
+            # Not a picture.
+            page = self.upload(b"%PDF-1.4 not a picture", name="poster.pdf")
+            self.assertContains(page, "That file isn&#x27;t a picture we can read.")
+            self.client.force_login(self.treasurer)
+            self.assertEqual(self.client.get(reverse("members:event_poster", args=[self.event.pk])).status_code, 403)
+
+    def test_website_events_can_have_a_poster_too(self):
+        from unittest import mock
+
+        from core.permissions import MEDIA_TEAM
+        from members import website_events
+        from members.models import Event
+
+        with mock.patch.object(website_events, "fetch", fake_website(SITE)):
+            website_events.sync("https://church.example/events.html")
+        tuesday = Event.objects.get(source_key="tuesday-prayers")
+        self.client.force_login(self.users[MEDIA_TEAM])
+        with override_settings(MEDIA_ROOT=self.media):
+            from django.core.files.uploadedfile import SimpleUploadedFile
+
+            self.client.post(reverse("members:event_edit", args=[tuesday.pk]), {
+                "is_published": "on", "poster": SimpleUploadedFile("p.png", png_poster((600, 900)), content_type="image/png"),
+            })
+            tuesday.refresh_from_db()
+            self.assertTrue(tuesday.poster)
+            with mock.patch.object(website_events, "fetch", fake_website(SITE)):
+                website_events.sync("https://church.example/events.html")
+            tuesday.refresh_from_db()
+            self.assertTrue(tuesday.poster)  # the website's next sync keeps it
+
+    @override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home")
+    def test_members_see_the_poster(self):
+        from django.core.files.base import ContentFile
+
+        from core.models import AccountProfile
+        from members.models import Event
+
+        member = make_member("Achieng", "Odhiambo")
+        user = services.set_portal_account(member, "achieng", "a-good-pass-123")
+        AccountProfile.password_set_by_someone_else(user, False)
+        self.client.force_login(user)
+        with override_settings(MEDIA_ROOT=self.media):
+            self.event.poster.save("p.jpg", ContentFile(b"\xff\xd8\xff\xe0 a jpeg"), save=True)
+            url = f"/events/{self.event.pk}/poster/?v={self.event.poster_version}"
+            self.assertContains(self.client.get("/events/"), f'data-poster-open="{url}"')
+            self.assertContains(self.client.get("/"), f'src="{url}"')  # on "Up next" too
+            response = self.client.get(f"/events/{self.event.pk}/poster/")
+            self.assertEqual((response.status_code, response["Content-Type"]), (200, "image/jpeg"))
+            self.assertIn("private", response["Cache-Control"])
+            Event.objects.filter(pk=self.event.pk).update(is_published=False)
+            self.assertEqual(self.client.get(f"/events/{self.event.pk}/poster/").status_code, 404)

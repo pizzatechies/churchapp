@@ -8,7 +8,13 @@
   {% for e in events %}
   <div class="{% if e.is_featured %}col-12{% else %}col-lg-6{% endif %}">
     <article class="card h-100 event-card" id="event-{{ e.pk }}">
-      <div class="card-body">
+      <div class="card-body{% if e.poster %} event-with-poster{% endif %}">
+        {% if e.poster %}
+        <button type="button" class="event-poster" data-poster-open="{% url 'portal:event_poster' e.pk %}?v={{ e.poster_version }}" aria-label="Open the poster for {{ e.title }}">
+          <img src="{% url 'portal:event_poster' e.pk %}?v={{ e.poster_version }}" alt="Poster for {{ e.title }}" loading="lazy">
+        </button>
+        {% endif %}
+        <div class="event-details">
         <div class="d-flex align-items-start gap-3 mb-2">
           <span class="event-day" aria-hidden="true">{{ e.day_badge }}</span>
           <div class="flex-grow-1 min-w-0">
@@ -41,6 +47,7 @@
           <a class="btn btn-sm btn-outline-secondary" href="{{ e.google_url }}" target="_blank" rel="noopener noreferrer" data-external><i class="bi bi-google"></i> Google</a>
           <a class="btn btn-sm btn-outline-secondary" href="{{ e.ics_url }}" {% if native_app %}target="_blank" data-external{% else %}download{% endif %}><i class="bi bi-calendar-plus"></i> Apple / Outlook</a>
         </div>
+        </div>
       </div>
     </article>
   </div>
@@ -50,4 +57,30 @@
 <div class="card"><div class="empty-state"><i class="bi bi-calendar-event"></i>No events have been added yet. Check back soon.</div></div>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% include "portal/_next_event_script.html" %}{% endblock %}
+{% block scripts %}{% include "portal/_next_event_script.html" %}
+<div class="poster-lightbox" data-poster-lightbox hidden role="dialog" aria-modal="true" aria-label="Event poster">
+  <button type="button" class="poster-lightbox-close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+  <img alt="">
+</div>
+<script>
+  // Tapping a poster shows it full size; tapping again (or Escape, or Back on Android) closes it.
+  (function () {
+    var box = document.querySelector("[data-poster-lightbox]");
+    if (!box) return;
+    var img = box.querySelector("img");
+    function close() { box.hidden = true; img.removeAttribute("src"); document.documentElement.classList.remove("poster-open"); }
+    document.querySelectorAll("[data-poster-open]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        img.src = button.getAttribute("data-poster-open");
+        img.alt = button.getAttribute("aria-label").replace("Open the poster", "Poster");
+        box.hidden = false;
+        document.documentElement.classList.add("poster-open");
+        history.pushState({ poster: true }, "");
+      });
+    });
+    box.addEventListener("click", function () { if (!box.hidden) history.back(); });
+    window.addEventListener("popstate", function () { if (!box.hidden) close(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden) history.back(); });
+  })();
+</script>
+{% endblock %}
