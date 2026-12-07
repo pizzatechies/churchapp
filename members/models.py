@@ -377,12 +377,16 @@ class Sermon(models.Model):
         return reverse("members:sermon_edit", args=[self.pk])
 
     @property
+    def youtube_id(self):
+        m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|live/|shorts/|embed/)|youtu\.be/)([\w-]{11})", self.video_url or "")
+        return m.group(1) if m else None
+
+    @property
     def embed_url(self):
         """An embeddable player URL for YouTube or Vimeo links (others open in a new tab)."""
         url = self.video_url or ""
-        m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|live/|shorts/|embed/)|youtu\.be/)([\w-]{11})", url)
-        if m:
-            return f"https://www.youtube-nocookie.com/embed/{m.group(1)}"
+        if self.youtube_id:
+            return f"https://www.youtube.com/embed/{self.youtube_id}"
         m = re.search(r"vimeo\.com/(?:video/)?(\d+)", url)
         if m:
             return f"https://player.vimeo.com/video/{m.group(1)}"

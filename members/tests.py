@@ -157,7 +157,7 @@ class SermonTests(ChurchTestCase):
     def test_embed_urls(self):
         s = Sermon(title="t", preacher="p")
         s.video_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10"
-        self.assertEqual(s.embed_url, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")
+        self.assertEqual(s.embed_url, "https://www.youtube.com/embed/dQw4w9WgXcQ")
         s.video_url = "https://youtu.be/dQw4w9WgXcQ"
         self.assertIn("dQw4w9WgXcQ", s.embed_url)
         s.video_url = "https://vimeo.com/123456"

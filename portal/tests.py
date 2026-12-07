@@ -92,6 +92,17 @@ class MembersAppTests(ChurchTestCase):
         self.assertEqual(self.client.get(f"/sermons/{self.draft.pk}/").status_code, 404)
         self.assertNotContains(self.client.get("/sermons/"), "Unpublished")
 
+    def test_youtube_sermons_play_in_the_page(self):
+        # YouTube refuses embeds that don't say which site they're on ("Error 153"): the frame sends the
+        # site's origin as the referrer, plays inline, and allows picture-in-picture.
+        Sermon.objects.filter(pk=self.sermon.pk).update(video_url="https://youtu.be/aqz-KE-bpKQ")
+        self.client.force_login(self.user)
+        page = self.client.get(f"/sermons/{self.sermon.pk}/").content.decode()
+        self.assertIn('src="https://www.youtube.com/embed/aqz-KE-bpKQ?playsinline=1&amp;rel=0&amp;enablejsapi=1&amp;origin=http%3A%2F%2Ftestserver"', page)
+        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', page)
+        self.assertIn("picture-in-picture", page)
+        self.assertIn("EcclesiaPip", page)
+
     def test_profile_updates_contact_details_only(self):
         self.client.force_login(self.user)
         self.client.post("/profile/", {"phone": "+254 700 000 111", "email": "njeri@example.com", "gender": "male", "notes": "hack"})

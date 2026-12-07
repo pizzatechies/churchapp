@@ -195,7 +195,20 @@ def sermon_detail(request, pk):
     sermon = get_object_or_404(Sermon, pk=pk, is_published=True)
     more = Sermon.objects.filter(is_published=True).exclude(pk=pk)
     more = (more.filter(series=sermon.series) if sermon.series else more)[:4]
-    return render(request, "portal/sermon_detail.html", {"sermon": sermon, "more": more})
+    return render(request, "portal/sermon_detail.html", {"sermon": sermon, "more": more, "video_embed": video_embed(request, sermon)})
+
+
+def video_embed(request, sermon):
+    """The player address: plays inside the page (not only full screen), and tells YouTube which site
+    it's on, which YouTube requires (without it, it shows "Error 153: video player configuration error")."""
+    from urllib.parse import urlencode
+
+    if not sermon.embed_url:
+        return None
+    if sermon.youtube_id:
+        origin = request.build_absolute_uri("/").rstrip("/")
+        return f"{sermon.embed_url}?{urlencode({'playsinline': 1, 'rel': 0, 'enablejsapi': 1, 'origin': origin})}"
+    return f"{sermon.embed_url}?playsinline=1"
 
 
 @member_required

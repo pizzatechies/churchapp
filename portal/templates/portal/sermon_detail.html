@@ -4,10 +4,10 @@
 <a href="{% url 'portal:sermons' %}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> All sermons</a>
 <div class="row g-3 mt-1">
   <div class="col-lg-8">
-    {% if sermon.embed_url %}
-      <div class="ratio ratio-16x9 mb-3 rounded overflow-hidden"><iframe src="{{ sermon.embed_url }}" title="{{ sermon.title }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+    {% if video_embed %}
+      <div class="ratio ratio-16x9 mb-3 rounded overflow-hidden sermon-player" data-pip-video><iframe src="{{ video_embed }}" title="{{ sermon.title }}" {% if sermon.youtube_id %}data-youtube {% endif %}referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; web-share" allowfullscreen></iframe></div>
     {% elif sermon.video_file %}
-      <video controls preload="metadata" class="w-100 rounded mb-3" src="{% url 'portal:sermon_media' sermon.pk 'video' %}"></video>
+      <div class="mb-3 sermon-player" data-pip-video><video controls playsinline preload="metadata" class="w-100 rounded d-block" src="{% url 'portal:sermon_media' sermon.pk 'video' %}"></video></div>
     {% elif sermon.video_url %}
       <a href="{{ sermon.video_url }}" target="_blank" rel="noopener" class="btn btn-primary mb-3"><i class="bi bi-box-arrow-up-right"></i> Watch the video</a>
     {% endif %}
@@ -25,4 +25,35 @@
     {% for s in more %}<a href="{% url 'portal:sermon_detail' s.pk %}" class="card mb-2 text-decoration-none portal-list-item"><div class="card-body py-2"><div class="fw-semibold text-body">{{ s.title }}</div><div class="small text-body-secondary">{{ s.date|date:"M j, Y" }} · {{ s.preacher }}</div></div></a>{% endfor %}{% endif %}
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Picture-in-picture in the Android app: tell it while a sermon video plays, so leaving the app
+  // shrinks it to a small window that shows just the video. Browsers and iPhones offer it themselves.
+  (function () {
+    var pip = window.EcclesiaPip;
+    var box = document.querySelector("[data-pip-video]");
+    if (!pip || !box) return;
+    function playing(on) { try { pip.playing(!!on); } catch (e) {} }
+    var video = box.querySelector("video");
+    if (video) {
+      video.addEventListener("play", function () { playing(true); });
+      video.addEventListener("pause", function () { playing(false); });
+      video.addEventListener("ended", function () { playing(false); });
+    }
+    var frame = box.querySelector("iframe[data-youtube]");
+    if (frame) {
+      window.onYouTubeIframeAPIReady = function () {
+        new YT.Player(frame, { events: { onStateChange: function (e) { playing(e.data === 1 || e.data === 3); } } });
+      };
+      var api = document.createElement("script");
+      api.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(api);
+    }
+    window.addEventListener("pagehide", function () { playing(false); });
+    window.addEventListener("ecclesia-pip", function (e) {
+      document.documentElement.classList.toggle("pip-active", !!(e.detail && e.detail.active));
+    });
+  })();
+</script>
 {% endblock %}

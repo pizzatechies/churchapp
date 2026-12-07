@@ -81,6 +81,12 @@ body.portal { background: var(--app-body-bg); }
 /* Five tabs fit a 320px-wide phone. */
 .portal-tabs a { min-width: 0; flex: 1 1 0; padding: 4px 2px; }
 
+/* The Android app's picture-in-picture window shows just the sermon video. */
+html.pip-active, html.pip-active body { overflow: hidden; background: #000; }
+html.pip-active .sermon-player { position: fixed; inset: 0; z-index: 3000; margin: 0 !important; border-radius: 0 !important; background: #000; }
+html.pip-active .sermon-player.ratio::before { padding-top: 0; }
+html.pip-active .sermon-player video { width: 100%; height: 100%; object-fit: contain; border-radius: 0 !important; }
+
 @media print {
   .portal-top, .portal-tabs, .portal-footer, .demo-banner, .storage-banner, .no-print { display: none !important; }
   .portal-main { padding: 0; }
