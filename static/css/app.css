@@ -331,6 +331,18 @@ tr.row-link { cursor: pointer; }
 .nav-pills { --bs-nav-pills-link-active-bg: var(--royal-600); --bs-nav-link-color: var(--bs-link-color); }
 .pagination { --bs-pagination-active-bg: var(--royal-600); --bs-pagination-active-border-color: var(--royal-600); --bs-pagination-color: var(--bs-link-color); }
 .form-control:focus, .form-select:focus { border-color: #8ea6ec; box-shadow: 0 0 0 0.2rem rgba(30, 67, 181, 0.2); }
+
+/* Show/hide password (app.js) */
+.pw-field { position: relative; }
+.pw-field > input { padding-right: 2.85rem; }
+.pw-field > input::-ms-reveal, .pw-field > input::-ms-clear { display: none; }
+.pw-toggle {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 2.75rem; display: flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--bs-secondary-color); border-radius: 0 var(--bs-border-radius) var(--bs-border-radius) 0;
+  font-size: 1.05rem; cursor: pointer;
+}
+.pw-toggle:hover { color: var(--bs-body-color); }
+.pw-toggle:focus-visible { outline: 2px solid var(--app-accent); outline-offset: -3px; color: var(--bs-body-color); }
 .form-check-input:focus { box-shadow: 0 0 0 0.2rem rgba(30, 67, 181, 0.2); }
 .progress-bar { background-color: var(--royal-600); }
 .page-title { color: var(--bs-emphasis-color); }

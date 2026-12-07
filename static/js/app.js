@@ -50,6 +50,35 @@
     box.appendChild(table);
   });
 
+  // Show/hide password: every password box gets an eye button. Passwords stay hidden while typing,
+  // and hidden again when the form is sent, unless someone taps the eye to check what they typed.
+  document.querySelectorAll('input[type="password"]').forEach(function (input) {
+    if (input.closest(".pw-field") || input.hasAttribute("data-no-reveal")) return;
+    var box = document.createElement("div");
+    box.className = "pw-field";
+    input.parentNode.insertBefore(box, input);
+    box.appendChild(input);
+    var eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "pw-toggle";
+    function show(visible) {
+      input.type = visible ? "text" : "password";
+      eye.setAttribute("aria-pressed", String(visible));
+      eye.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+      eye.title = visible ? "Hide password" : "Show password";
+      eye.innerHTML = visible ? '<i class="bi bi-eye-slash" aria-hidden="true"></i>' : '<i class="bi bi-eye" aria-hidden="true"></i>';
+    }
+    show(false);
+    eye.addEventListener("click", function () {
+      var start = input.selectionStart, end = input.selectionEnd;
+      show(input.type === "password");
+      input.focus({ preventScroll: true });
+      try { input.setSelectionRange(start, end); } catch (e) {}
+    });
+    box.appendChild(eye);
+    if (input.form) input.form.addEventListener("submit", function () { show(false); });
+  });
+
   // Dark mode toggle
   document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {
