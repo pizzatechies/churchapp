@@ -12,6 +12,7 @@ urlpatterns = [
     path("groups/<int:pk>/cancel/", views.group_cancel, name="group_cancel"),
     path("events/", views.events, name="events"),
     path("events/<int:pk>/poster/", views.event_poster, name="event_poster"),
+    path("events/poster/<str:token>.jpg", views.event_widget_poster, name="event_widget_poster"),
     path("events/calendar/<str:token>.ics", views.event_calendar, name="event_calendar"),
     path("sermons/", views.sermons, name="sermons"),
     path("sermons/<int:pk>/", views.sermon_detail, name="sermon_detail"),

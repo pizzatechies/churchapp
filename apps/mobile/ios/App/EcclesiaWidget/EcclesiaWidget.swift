@@ -1,10 +1,14 @@
+import CryptoKit
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // The "Church events" home-screen widget: the church's gathering that is on now or next, and the one
 // after. The members app hands the coming four weeks of gatherings to the app on every page (see
 // portal/widget.py); the app keeps them in the App Group, and the widget works out what is on from those
-// times by itself, refreshing when a gathering starts or ends and at midnight.
+// times by itself, refreshing when a gathering starts or ends and at midnight. The medium and large sizes
+// also show the event's poster: the data links to a small copy that opens without the app's sign-in, and
+// the widget keeps the posters it has downloaded.
 
 // MARK: - Data
 
@@ -18,6 +22,7 @@ struct ChurchEvent: Decodable {
     let date: String   // "8 Dec"
     let `where`: String?
     let online: Bool?
+    let poster: String?
 
     var startDate: Date { Date(timeIntervalSince1970: start / 1000) }
     var endDate: Date { Date(timeIntervalSince1970: end / 1000) }
@@ -38,10 +43,10 @@ struct WidgetPayload: Decodable {
     static let sample = WidgetPayload(signedOut: false, church: "Your church", url: nil, events: [
         ChurchEvent(title: "Sunday Service", start: (Date().addingTimeInterval(3600 * 20).timeIntervalSince1970) * 1000,
                     end: (Date().addingTimeInterval(3600 * 23).timeIntervalSince1970) * 1000, at: "9:30 am", until: "12:30 pm",
-                    day: "Sun", date: "", where: "", online: false),
+                    day: "Sun", date: "", where: "", online: false, poster: nil),
         ChurchEvent(title: "Tuesday Prayers", start: (Date().addingTimeInterval(3600 * 80).timeIntervalSince1970) * 1000,
                     end: (Date().addingTimeInterval(3600 * 81).timeIntervalSince1970) * 1000, at: "8:00 pm", until: "9:00 pm",
-                    day: "Tue", date: "", where: "Online · Google Meet", online: true),
+                    day: "Tue", date: "", where: "Online · Google Meet", online: true, poster: nil),
     ])
 }
 
@@ -53,6 +58,7 @@ struct Display {
     var whereText = ""
     var then = ""
     var inline = ""
+    var posterURL = ""
     var live = false
 
     static func make(_ payload: WidgetPayload?, at now: Date) -> Display {
@@ -77,6 +83,7 @@ struct Display {
         d.title = first.title
         d.when = d.live ? "Until \(first.until)" : relative(first, now: now)
         d.whereText = first.where ?? ""
+        d.posterURL = first.poster ?? ""
         d.inline = d.live ? "Now: \(first.title)" : "\(first.day) \(first.at) · \(first.title)"
         if coming.count > 1 {
             let next = coming[1]
@@ -110,6 +117,63 @@ struct Display {
 struct NextEventEntry: TimelineEntry {
     let date: Date
     let display: Display
+    var poster: UIImage? = nil
+}
+
+/// The posters the widget has downloaded, kept in its caches folder by link.
+enum PosterStore {
+    static let maxBytes = 3 * 1024 * 1024
+
+    static var directory: URL {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return caches.appendingPathComponent("widget-posters", isDirectory: true)
+    }
+
+    static func file(for link: String) -> URL {
+        let hash = Insecure.SHA1.hash(data: Data(link.utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(hash + ".jpg")
+    }
+
+    static func cached(_ link: String) -> UIImage? {
+        guard !link.isEmpty else { return nil }
+        return UIImage(contentsOfFile: file(for: link).path)
+    }
+
+    /// Downloads the posters not kept yet and forgets the ones no longer linked, then calls back.
+    static func fetch(_ links: Set<String>, completion: @escaping () -> Void) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let keep = Set(links.map { file(for: $0).lastPathComponent })
+        let existing = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        for name in existing where !keep.contains(name) {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        }
+        let group = DispatchGroup()
+        for link in links {
+            guard let url = URL(string: link), url.scheme == "https" || url.scheme == "http",
+                  !FileManager.default.fileExists(atPath: file(for: link).path) else { continue }
+            group.enter()
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 15
+            URLSession.shared.dataTask(with: request) { data, response, _ in
+                defer { group.leave() }
+                guard (response as? HTTPURLResponse)?.statusCode == 200, let data = data, data.count < maxBytes,
+                      let image = UIImage(data: data), let small = shrink(image, maxSide: 600).jpegData(compressionQuality: 0.85)
+                else { return }
+                try? small.write(to: file(for: link), options: .atomic)
+            }.resume()
+        }
+        group.notify(queue: .global()) { completion() }
+    }
+
+    private static func shrink(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let side = max(image.size.width, image.size.height)
+        guard side > maxSide else { return image }
+        let scale = maxSide / side
+        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+    }
 }
 
 struct Provider: TimelineProvider {
@@ -119,7 +183,8 @@ struct Provider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (NextEventEntry) -> Void) {
         let payload: WidgetPayload? = WidgetPayload.load() ?? (context.isPreview ? WidgetPayload.sample : nil)
-        completion(NextEventEntry(date: Date(), display: Display.make(payload, at: Date())))
+        let display = Display.make(payload, at: Date())
+        completion(NextEventEntry(date: Date(), display: display, poster: PosterStore.cached(display.posterURL)))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NextEventEntry>) -> Void) {
@@ -139,9 +204,17 @@ struct Provider: TimelineProvider {
             moments.insert(midnight)
         }
         let times = [now] + moments.sorted().prefix(60)
-        let entries = times.map { NextEventEntry(date: $0, display: Display.make(payload, at: $0)) }
+        let displays = times.map { Display.make(payload, at: $0) }
         let refresh = times.last.map { max($0, now.addingTimeInterval(3600)) } ?? now.addingTimeInterval(3600)
-        completion(Timeline(entries: entries, policy: .after(refresh)))
+        let links = Set((payload?.events ?? []).compactMap { $0.poster }.filter { !$0.isEmpty })
+        PosterStore.fetch(links) {
+            var pictures = [String: UIImage]()
+            for link in Set(displays.map { $0.posterURL }) where !link.isEmpty {
+                pictures[link] = PosterStore.cached(link)
+            }
+            let entries = zip(times, displays).map { NextEventEntry(date: $0.0, display: $0.1, poster: pictures[$0.1.posterURL]) }
+            completion(Timeline(entries: entries, policy: .after(refresh)))
+        }
     }
 }
 
@@ -217,6 +290,23 @@ struct NextEventView: View {
 
     private var homeScreen: some View {
         let d = entry.display
+        return HStack(alignment: .top, spacing: 12) {
+            details
+            if family != .systemSmall, let poster = entry.poster {
+                Image(uiImage: poster)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .frame(maxWidth: family == .systemLarge ? 170 : 92, maxHeight: .infinity, alignment: .topTrailing)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .widgetBackground(widgetGradient(live: d.live))
+    }
+
+    private var details: some View {
+        let d = entry.display
         return VStack(alignment: .leading, spacing: 2) {
             Text(d.church.isEmpty ? "Ecclesia Connect" : d.church)
                 .font(.caption).fontWeight(.bold).foregroundColor(gold).lineLimit(1)
@@ -236,11 +326,10 @@ struct NextEventView: View {
                 Text(d.whereText).font(.caption).foregroundColor(softText).lineLimit(1)
             }
             if family != .systemSmall && !d.then.isEmpty {
-                Text(d.then).font(.caption).foregroundColor(softText).lineLimit(1).padding(.top, 4)
+                Text(d.then).font(.caption).foregroundColor(softText).lineLimit(family == .systemLarge ? 2 : 1).padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetBackground(widgetGradient(live: d.live))
     }
 }
 
@@ -260,9 +349,9 @@ struct NextEventWidget: Widget {
 
     private static var families: [WidgetFamily] {
         if #available(iOSApplicationExtension 16.0, *) {
-            return [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline]
+            return [.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline]
         }
-        return [.systemSmall, .systemMedium]
+        return [.systemSmall, .systemMedium, .systemLarge]
     }
 }
 

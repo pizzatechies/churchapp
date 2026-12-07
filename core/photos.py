@@ -53,6 +53,20 @@ def process_poster(upload):
     return ContentFile(out.getvalue(), name="poster.jpg")
 
 
+def small_copy(fieldfile, max_side):
+    """A smaller JPEG copy of a stored picture, made when asked for (e.g. for the phone widgets)."""
+    from PIL import Image
+
+    with fieldfile.open("rb") as f:
+        image = Image.open(f)
+        image.load()
+    image = image.convert("RGB")
+    image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=82, optimize=True)
+    return out.getvalue()
+
+
 def clean_image_upload(upload, processor):
     """Checks an uploaded picture and returns it processed; raises a ValidationError members can act on."""
     if upload.size > MAX_MB * 1024 * 1024:

@@ -8,4 +8,5 @@
     <string name="widget_up_next">UP NEXT</string>
     <string name="widget_loading">Open the app to see your church\'s events</string>
     <string name="widget_up_next_label">Church events</string>
+    <string name="widget_poster">Event poster</string>
 </resources>

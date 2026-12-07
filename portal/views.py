@@ -160,6 +160,28 @@ def event_poster(request, pk):
 
 
 @login_not_required
+def event_widget_poster(request, token):
+    """The small copy of an event's poster for the phone's home-screen widget, through its signed link."""
+    from core.photos import small_copy
+
+    from .widget import POSTER_SIDE, poster_from_token
+
+    found = poster_from_token(token)
+    if not found:
+        raise Http404
+    event = get_object_or_404(Event, pk=found[0], is_published=True)
+    if not event.poster or event.poster_version != found[1]:
+        raise Http404  # replaced or removed since the link was handed out
+    try:
+        data = small_copy(event.poster, POSTER_SIDE)
+    except (FileNotFoundError, OSError):
+        raise Http404 from None
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=604800"  # the link changes with the poster
+    return response
+
+
+@login_not_required
 def event_calendar(request, token):
     """A calendar invite (.ics) for one event."""
     try:

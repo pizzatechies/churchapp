@@ -679,3 +679,43 @@ class EventPosterTests(ChurchTestCase):
             self.assertIn("private", response["Cache-Control"])
             Event.objects.filter(pk=self.event.pk).update(is_published=False)
             self.assertEqual(self.client.get(f"/events/{self.event.pk}/poster/").status_code, 404)
+
+    @override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home")
+    def test_the_phone_widget_gets_a_small_poster_through_its_own_link(self):
+        import io
+        import json
+
+        from django.core.files.base import ContentFile
+        from PIL import Image
+
+        from core.models import AccountProfile
+        from core.photos import process_poster
+        from members.models import Event
+
+        member = make_member("Achieng", "Odhiambo")
+        user = services.set_portal_account(member, "achieng", "a-good-pass-123")
+        AccountProfile.password_set_by_someone_else(user, False)
+        self.client.force_login(user)
+        with override_settings(MEDIA_ROOT=self.media):
+            self.event.poster.save("p.jpg", process_poster(io.BytesIO(png_poster())), save=True)
+            page = self.client.get("/", HTTP_USER_AGENT="Mozilla/5.0 EcclesiaApp/1.0 (Connect)")
+            data = json.loads(re.search(r'<script id="app-widget-data" type="application/json">(.*?)</script>', page.content.decode(), re.S).group(1))
+            poster = data["events"][0]["poster"]
+            self.assertTrue(poster.startswith("http://testserver/events/poster/") and poster.endswith(".jpg"))
+            self.client.logout()  # the widget isn't signed in
+            response = self.client.get(poster.replace("http://testserver", ""))
+            self.assertEqual((response.status_code, response["Content-Type"]), (200, "image/jpeg"))
+            self.assertEqual(Image.open(io.BytesIO(response.content)).size, (400, 600))  # the small copy
+            self.assertEqual(self.client.get("/events/poster/not-a-real-link.jpg").status_code, 404)
+            # A new poster: the old link stops working.
+            old = poster.replace("http://testserver", "")
+            self.event.poster.save("q.jpg", process_poster(io.BytesIO(png_poster((900, 1200)))), save=True)
+            self.assertEqual(self.client.get(old).status_code, 404)
+            # Hidden events' posters aren't shown either.
+            from portal.widget import poster_token
+
+            self.event.refresh_from_db()
+            current = f"/events/poster/{poster_token(self.event)}.jpg"
+            self.assertEqual(self.client.get(current).status_code, 200)
+            Event.objects.filter(pk=self.event.pk).update(is_published=False)
+            self.assertEqual(self.client.get(current).status_code, 404)
