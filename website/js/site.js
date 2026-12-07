@@ -188,6 +188,7 @@
       anyChurchApp = true;
     });
     $$("[data-sign-in-apps]").forEach(function (el) { el.hidden = !anyChurchApp; });
+    $$("[data-sign-in-ipa-note]").forEach(function (el) { el.hidden = !churchApps.ipa; });
     if (signIn.church) $$("[data-sign-in-church]").forEach(function (el) { el.textContent = signIn.church; });
   }
 
@@ -196,6 +197,8 @@
   $$("[data-download]").forEach(function (a) {
     var url = downloads[a.getAttribute("data-download")];
     var badge = $("em", a);
+    if (!url && a.hasAttribute("data-optional")) { a.hidden = true; return; }
+    a.hidden = false;
     if (url) {
       a.href = url;
       a.rel = "noopener";
@@ -221,6 +224,15 @@
       badge.textContent = "Coming soon";
     }
   });
+
+  // The iPhone app file: its install steps show under the download once there is one.
+  var ipaSteps = $("[data-ipa-steps]");
+  if (ipaSteps && (downloads.ipa || (signIn.apps || {}).ipa)) {
+    ipaSteps.hidden = false;
+    $$("[data-ipa-steps-link]").forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); ipaSteps.scrollIntoView({ behavior: "smooth", block: "center" }); });
+    });
+  }
 
   // ------------------------------------------------------------------ pricing
   var prices = cfg.prices || {};

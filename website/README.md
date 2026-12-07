@@ -20,7 +20,7 @@ Everything you are likely to change lives in `js/config.js`:
 | `yearlyMonths` | What a year costs, in months. `10` means yearly billing is 10 × the monthly price (two months free); `12` means no discount |
 | `contact` | Your email, WhatsApp number and phone. The form sends enquiries by WhatsApp and/or email; until one is set it shows "Online enquiries open soon" |
 | `liveDemo` | Addresses of a public demo server (see below). When set, a "Try it yourself" box appears under the tour |
-| `downloads` | Google Play, App Store and desktop installer links. Empty links show "Coming soon" |
+| `downloads` | Google Play, App Store and desktop installer links, and `ipa`: the iPhone app file (iOS 15 or later). Empty links show "Coming soon" (an empty `ipa` is hidden) |
 
 Plan names, what each plan includes, the FAQ and all other wording are in `index.html`.
 
