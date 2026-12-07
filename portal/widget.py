@@ -54,6 +54,5 @@ def widget_data(request):
         "v": 1,
         "church": ChurchProfile.cached().name,
         "url": request.build_absolute_uri(reverse("portal:events")),
-        "updated": _ms(now),
         "events": items[:MAX_ITEMS],
     }
