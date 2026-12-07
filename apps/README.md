@@ -15,7 +15,11 @@ The native apps are thin, fast shells around your church's own Ecclesia server, 
 2. It checks `https://<address>/healthz/` and only connects if that address really is the right Ecclesia app — Ecclesia Connect refuses an admin address and Ecclesia Admin refuses a members address — then asks the user to confirm the church's name.
    If the church's server is asleep (free hosting such as Render's free plan sleeps when idle), the app shows *Waking up your church's server* and keeps trying for up to two minutes.
 3. The address is remembered. Next time the app opens straight into the church; *Profile → Switch church* (mobile) or *File → Change church server…* (desktop) changes it.
-4. In the desktop app, links to other websites open in the computer's browser, never inside the app.
+4. In the desktop app, links to other websites open in the computer's browser, never inside the app. In the phone apps, links that open a new window (Google Meet, Google Maps, calendars) open in the phone's own apps.
+
+**Home-screen widget (phone apps).** *Church events* shows the church's gathering that is on now or next (with *Happening now*, *Tonight at 8:00 pm*) and the one after; on iPhone it also comes in lock-screen sizes (iOS 16 and later). The members app hands the coming four weeks of gatherings to the app on every page (`portal/widget.py`); the widget works out what is on from those times by itself, so it stays right without the app being opened. Tapping it opens the Events page.
+- Android: `NextEventWidget.java`, fed through `window.EcclesiaWidget`.
+- iPhone: the `EcclesiaWidget` extension, fed through the App Group `group.com.pizzatechnologies.ecclesia.connect` (`Shared/AppGroup.swift`). Tools that install the app with a personal Apple ID give the group another name; the app and the widget read the real one from the installed profile. The *Mobile app* workflow signs the `.ipa` ad hoc with the group, so these tools keep it.
 
 `launcher/` holds this connect screen and is shared by both apps.
 
@@ -143,5 +147,6 @@ Raise `version` in `desktop/package.json` for each release.
 | | |
 |---|---|
 | Android package / iOS bundle ID | `com.pizzatechnologies.ecclesia.connect` |
+| iOS widget extension / App Group | `com.pizzatechnologies.ecclesia.connect.widget` / `group.com.pizzatechnologies.ecclesia.connect` |
 | Desktop app ID | `com.pizzatechnologies.ecclesia.admin` |
 | User-agent marker | `EcclesiaApp/1.0 (Connect)` and `EcclesiaApp/1.0 (Desktop)` — the server uses it to skip the web splash screen and show *Switch church* |

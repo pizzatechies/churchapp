@@ -6,6 +6,17 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.pizzatechnologies.ecclesia.connect.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ecclesiaconnect</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Ecclesia Connect uses Face ID to keep your church information private.</string>
   <key>CAPACITOR_DEBUG</key>

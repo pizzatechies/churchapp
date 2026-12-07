@@ -17,10 +17,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         if let window = window {
             AppLock.shared.attach(to: window)
+            if let bridge = window.rootViewController as? CAPBridgeViewController, let webView = bridge.webView {
+                WidgetBridge.shared.attach(to: webView)
+            }
+        }
+        // Opened by tapping the home-screen widget.
+        for context in connectionOptions.urlContexts {
+            WidgetBridge.shared.handle(context.url)
         }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            WidgetBridge.shared.handle(context.url)
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

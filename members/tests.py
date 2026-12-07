@@ -435,6 +435,27 @@ class MembersAppEventsTests(ChurchTestCase):
         self.assertRedirects(self.client.get("/events/"), "/login/?next=/events/", fetch_redirect_response=False)
 
 
+    def test_the_phone_app_gets_the_widget_data(self):
+        import json
+
+        from django.utils import timezone
+
+        app = {"HTTP_USER_AGENT": "Mozilla/5.0 EcclesiaApp/1.0 (Connect)"}
+        page = self.client.get("/", **app)
+        data = json.loads(re.search(r'<script id="app-widget-data" type="application/json">(.*?)</script>', page.content.decode(), re.S).group(1))
+        self.assertEqual(data["url"], "http://testserver/events/")
+        titles = {e["title"] for e in data["events"]}
+        self.assertEqual(titles, {"Tuesday Prayers"})  # hidden events stay out
+        self.assertIn(len(data["events"]), (4, 5))  # every week for the next four weeks (5 while one is on)
+        first = data["events"][0]
+        self.assertEqual((first["at"], first["until"], first["day"], first["where"]), ("8:00 pm", "9:00 pm", "Tue", "Online · Google Meet"))
+        self.assertGreater(first["end"], timezone.now().timestamp() * 1000)
+        self.assertNotContains(self.client.get("/"), "app-widget-data")  # only the phone app gets it
+        self.client.logout()
+        login = self.client.get("/login/", **app)
+        self.assertContains(login, '{"v": 1, "signedOut": true}')  # signing out clears the widget
+
+
 class AdminEventsTests(ChurchTestCase):
     def test_the_office_links_the_website_and_events_follow(self):
         from unittest import mock

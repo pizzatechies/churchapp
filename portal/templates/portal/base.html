@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static app_widget %}<!doctype html>
 <html lang="en" data-bs-theme="light" data-sw="{% url 'service_worker' %}">
 <head>
   <meta charset="utf-8">
@@ -69,6 +69,20 @@
 {% endif %}
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>
+{% if native_app %}{% app_widget_data %}
+<script>
+  // The phone app's home-screen widget: hand it the church's coming gatherings (or that nobody is signed in).
+  (function () {
+    var el = document.getElementById("app-widget-data");
+    if (!el) return;
+    var json = el.textContent;
+    try {
+      if (window.EcclesiaWidget && window.EcclesiaWidget.update) window.EcclesiaWidget.update(json);
+      else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ecclesiaWidget)
+        window.webkit.messageHandlers.ecclesiaWidget.postMessage(json);
+    } catch (e) {}
+  })();
+</script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

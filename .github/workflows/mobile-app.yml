@@ -7,8 +7,8 @@
 # Android release signing (otherwise only a debug APK is produced):
 #   ANDROID_KEYSTORE_BASE64     base64 of your .jks upload keystore
 #   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-# iOS: builds unsigned iPhone .ipa files: the general app, and the LifeSource Church
-# edition (LIFESOURCE_CONNECT_URL below). An unsigned .ipa can be installed on your own
+# iOS: builds iPhone .ipa files (signed ad hoc only): the general app, and the LifeSource Church
+# edition (LIFESOURCE_CONNECT_URL below). Such an .ipa can be installed on your own
 # iPhone with a tool that signs it with your Apple ID (Sideloadly, AltStore). Giving it to
 # everyone needs an Apple Developer account: TestFlight or the App Store (see apps/README.md).
 name: Mobile app
@@ -102,6 +102,13 @@ jobs:
             fi
             rm -rf "$RUNNER_TEMP/Payload" && mkdir "$RUNNER_TEMP/Payload"
             cp -R ios/App/build/Build/Products/Release-iphoneos/*.app "$RUNNER_TEMP/Payload/"
+            # Sign it "ad hoc" (for no one in particular) with its App Group, which the home-screen
+            # widget needs: tools that install it with an Apple ID (AltStore, Sideloadly) read the
+            # entitlements from this signature and keep the group when they sign it again.
+            APP_DIR="$RUNNER_TEMP/Payload/App.app"
+            for fw in "$APP_DIR"/Frameworks/*.framework; do codesign --force --sign - "$fw"; done
+            codesign --force --sign - --entitlements ios/App/EcclesiaWidget/EcclesiaWidget.entitlements "$APP_DIR/PlugIns/EcclesiaWidget.appex"
+            codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP_DIR"
             (cd "$RUNNER_TEMP" && zip -qry "ipa/$2" Payload)
             echo "Built $2 ($(du -h "$RUNNER_TEMP/ipa/$2" | cut -f1))"
           }
@@ -112,6 +119,7 @@ jobs:
           for ipa in "$RUNNER_TEMP"/ipa/*.ipa; do
             unzip -l "$ipa" | grep -E "Payload/[^/]+\.app/(Info.plist|public/config.js)$"
             unzip -p "$ipa" "Payload/*.app/public/config.js" | grep churchUrl
+            unzip -l "$ipa" | grep -E "PlugIns/EcclesiaWidget.appex/(EcclesiaWidget|Info.plist)$"
           done
       - uses: actions/upload-artifact@v4
         with:

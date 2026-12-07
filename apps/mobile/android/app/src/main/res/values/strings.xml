@@ -4,4 +4,8 @@
     <string name="title_activity_main">Ecclesia Connect</string>
     <string name="package_name">com.pizzatechnologies.ecclesia.connect</string>
     <string name="custom_url_scheme">com.pizzatechnologies.ecclesia.connect</string>
+    <string name="widget_description">Your church\'s next gathering: when it is and how to join.</string>
+    <string name="widget_up_next">UP NEXT</string>
+    <string name="widget_loading">Open the app to see your church\'s events</string>
+    <string name="widget_up_next_label">Church events</string>
 </resources>
