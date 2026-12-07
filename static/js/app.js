@@ -364,6 +364,18 @@
     });
   });
 
+  // ---- Phone app: links to other websites open in the phone's own apps ----
+  // (Google Meet, Google Maps, calendars.) The Android app does this through EcclesiaLinks; the
+  // iPhone app already opens links that open a new window in Safari or the matching app.
+  if (window.EcclesiaLinks && window.EcclesiaLinks.open) {
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest && event.target.closest("a[data-external], a[target='_blank']");
+      if (!link || event.defaultPrevented || !/^https?:/i.test(link.href)) return;
+      event.preventDefault();
+      window.EcclesiaLinks.open(link.href);
+    });
+  }
+
   // Pre-select a fund's default income category when the fund changes
   document.querySelectorAll("select[data-fund-defaults]").forEach(function (fundSelect) {
     var map = JSON.parse(fundSelect.getAttribute("data-fund-defaults") || "{}");

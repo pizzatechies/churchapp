@@ -3,10 +3,11 @@ from django.conf import settings
 from django.db.models import Q
 
 from core.forms import StyledForm, StyledModelForm
+from core.models import ChurchProfile
 from core.photos import PhotoFormMixin
 from core.utils import today
 
-from .models import Group, GroupMembership, Member, Sermon
+from .models import Event, Group, GroupMembership, Member, Sermon
 
 
 class MemberForm(PhotoFormMixin, StyledModelForm):
@@ -112,6 +113,50 @@ class SermonForm(StyledModelForm):
             if f and hasattr(f, "size") and f.size > limit:
                 self.add_error(name, f"Files must be smaller than {limit // (1024 * 1024)} MB. Use a video link for long videos.")
         return data
+
+
+class EventForm(StyledModelForm):
+    class Meta:
+        model = Event
+        fields = ["title", "summary", "description", "repeat", "weekday", "date", "start_time", "end_time", "is_online",
+                  "join_url", "location", "map_url", "programme", "what_to_expect", "is_featured", "is_published"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "programme": forms.Textarea(attrs={"rows": 3}),
+            "what_to_expect": forms.Textarea(attrs={"rows": 3}),
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "start_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+            "end_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.from_website:
+            # It comes from the church's website: change it there. Only whether members see it is set here.
+            for name in list(self.fields):
+                if name != "is_published":
+                    del self.fields[name]
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.from_website:
+            return data
+        if data.get("repeat") == Event.WEEKLY and data.get("weekday") is None:
+            self.add_error("weekday", "Choose the day it happens each week.")
+        if data.get("repeat") == Event.ONCE:
+            if not data.get("date"):
+                self.add_error("date", "Choose the date.")
+            elif not self.instance.pk and data["date"] < today():
+                self.add_error("date", "That date has passed.")
+        if data.get("is_online") and not data.get("join_url"):
+            self.add_error("join_url", "Add the link people use to join.")
+        return data
+
+
+class EventsPageForm(StyledModelForm):
+    class Meta:
+        model = ChurchProfile
+        fields = ["events_page"]
 
 
 class MemberImportForm(StyledForm):

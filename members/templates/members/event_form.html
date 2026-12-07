@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{% if event %}{{ event.title }}{% else %}Add event{% endif %}{% endblock %}
+{% block breadcrumbs %}<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="{% url 'members:event_list' %}">Events</a></li><li class="breadcrumb-item active">{% if event %}{{ event.title }}{% else %}New{% endif %}</li></ol></nav>{% endblock %}
+{% block page_title %}{% if event %}{{ event.title }}{% else %}Add an event{% endif %}{% endblock %}
+{% block content %}
+<form method="post" novalidate style="max-width:1000px">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  {% if event.from_website %}
+  <div class="card mb-3"><div class="card-body">
+    <p class="mb-2"><i class="bi bi-globe"></i> This event comes from your website, so its details are changed there. Changes reach the members app within the hour, or straight away with <a href="{% url 'members:event_list' %}">Sync now</a>.</p>
+    <dl class="row small mb-0">
+      <dt class="col-sm-3">When</dt><dd class="col-sm-9">{{ event.day_label }} · {{ event.time_label }}</dd>
+      {% if event.summary %}<dt class="col-sm-3">Summary</dt><dd class="col-sm-9">{{ event.summary }}</dd>{% endif %}
+      {% if event.join_url %}<dt class="col-sm-3">Online</dt><dd class="col-sm-9 text-break"><a href="{{ event.join_url }}" target="_blank" rel="noopener">{{ event.join_url }}</a></dd>{% endif %}
+      {% if event.map_url %}<dt class="col-sm-3">Map</dt><dd class="col-sm-9 text-break"><a href="{{ event.map_url }}" target="_blank" rel="noopener">{{ event.map_url }}</a></dd>{% endif %}
+    </dl>
+  </div></div>
+  <div class="card mb-3"><div class="card-body">{% include "includes/field.html" with field=form.is_published col="" %}</div></div>
+  {% else %}
+  <div class="card mb-3"><div class="card-body"><div class="row">
+    {% include "includes/field.html" with field=form.title col="col-md-8" %}
+    {% include "includes/field.html" with field=form.repeat col="col-md-4" %}
+    {% include "includes/field.html" with field=form.weekday col="col-md-4" %}
+    {% include "includes/field.html" with field=form.date col="col-md-4" %}
+    {% include "includes/field.html" with field=form.start_time col="col-6 col-md-2" %}
+    {% include "includes/field.html" with field=form.end_time col="col-6 col-md-2" %}
+    {% include "includes/field.html" with field=form.summary col="col-12" %}
+    {% include "includes/field.html" with field=form.description col="col-12" %}
+  </div></div></div>
+  <div class="card mb-3"><div class="card-header">Where</div><div class="card-body"><div class="row">
+    {% include "includes/field.html" with field=form.is_online col="col-12" %}
+    {% include "includes/field.html" with field=form.join_url col="col-12" %}
+    {% include "includes/field.html" with field=form.location col="col-md-6" %}
+    {% include "includes/field.html" with field=form.map_url col="col-md-6" %}
+  </div></div></div>
+  <div class="card mb-3"><div class="card-header">More details</div><div class="card-body"><div class="row">
+    {% include "includes/field.html" with field=form.programme col="col-md-6" %}
+    {% include "includes/field.html" with field=form.what_to_expect col="col-md-6" %}
+    {% include "includes/field.html" with field=form.is_featured col="col-md-6" %}
+    {% include "includes/field.html" with field=form.is_published col="col-md-6" %}
+  </div></div></div>
+  {% endif %}
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary"><i class="bi bi-save"></i> Save</button>
+    <a class="btn btn-outline-secondary" href="{% url 'members:event_list' %}">Cancel</a>
+    {% if event and not event.from_website %}<button class="btn btn-outline-danger ms-auto" name="delete" formnovalidate onclick="return confirm('Delete this event?')"><i class="bi bi-trash"></i> Delete</button>{% endif %}
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Show the day for weekly events and the date for one-date events.
+  (function () {
+    var repeat = document.getElementById("id_repeat");
+    if (!repeat) return;
+    function wrap(id) { var el = document.getElementById(id); return el && el.closest("[class*='col']"); }
+    function update() {
+      var weekly = repeat.value === "weekly";
+      var day = wrap("id_weekday"), date = wrap("id_date");
+      if (day) day.hidden = !weekly;
+      if (date) date.hidden = weekly;
+    }
+    repeat.addEventListener("change", update);
+    update();
+  })();
+</script>
+{% endblock %}

@@ -234,6 +234,8 @@ cat > /etc/cron.d/ecclesia <<EOF
 30 2 * * * root cd $APP_DIR && docker compose exec -T db pg_dump -U ecclesia ecclesia | gzip > $BACKUP_DIR/ecclesia-\$(date +\%F).sql.gz && find $BACKUP_DIR -name '*.sql.gz' -mtime +14 -delete
 # Churches' own web addresses: check them and keep their HTTPS working.
 */2 * * * * root /usr/local/bin/ecclesia-domains > /dev/null 2>&1
+# Churches' events: read again from their websites' events pages (Admin → Events).
+17 * * * * root cd $APP_DIR && docker compose exec -T admin python manage.py sync_website_events > /var/log/ecclesia-events.log 2>&1
 EOF
 if [ "$DEMO" = "yes" ]; then
   echo "0 3 * * * root cd $APP_DIR && docker compose exec -T admin python manage.py reset_demo > /dev/null" >> /etc/cron.d/ecclesia

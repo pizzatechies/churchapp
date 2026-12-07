@@ -13,11 +13,14 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import Http404
+from django.core import signing
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from core.accounts import ResetRequestMixin
@@ -26,7 +29,7 @@ from core.models import ChurchProfile
 from core.utils import today
 from giving.views import statement_data
 from members import services
-from members.models import Group, GroupMembership, Sermon
+from members.models import Event, Group, GroupMembership, Sermon
 from members.services import MembershipError
 from tenants.security import MemberPasswordResetForm
 
@@ -124,7 +127,46 @@ def home(request):
     return render(request, "portal/home.html", {
         "member": member, "my_groups": my_groups, "pending": pending, "suggestions": suggestions,
         "sermons": Sermon.objects.filter(is_published=True)[:3],
+        "next_event": _with_calendar_links((Event.upcoming() or [None])[:1])[0],
     })
+
+
+CALENDAR_SALT = "portal.event-calendar"
+
+
+def _with_calendar_links(events):
+    """Adds .google_url and .ics_url. The .ics link works without signing in, so a phone's browser or
+    calendar app can open it; it is signed, so only links the app handed out work."""
+    church = ChurchProfile.cached()
+    for event in events:
+        if event is None:
+            continue
+        event.google_url = event.google_calendar_url(church.name)
+        event.ics_url = reverse("portal:event_calendar", args=[signing.dumps(event.pk, salt=CALENDAR_SALT)])
+    return events
+
+
+@member_required
+def events(request):
+    upcoming = _with_calendar_links(Event.upcoming())
+    return render(request, "portal/events.html", {"events": upcoming})
+
+
+@login_not_required
+def event_calendar(request, token):
+    """A calendar invite (.ics) for one event."""
+    try:
+        pk = signing.loads(token, salt=CALENDAR_SALT)
+    except signing.BadSignature:
+        raise Http404 from None
+    event = get_object_or_404(Event, pk=pk, is_published=True)
+    ics = event.ics(ChurchProfile.get().name, host=request.get_host().split(":")[0])
+    if not ics:
+        raise Http404
+    response = HttpResponse(ics, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'inline; filename="{slugify(event.title) or "event"}.ics"'
+    response["Cache-Control"] = "private, max-age=300"
+    return response
 
 
 @member_required

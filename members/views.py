@@ -1,4 +1,4 @@
-"""Admin-app screens for the membership register, groups & fellowships, inductions and sermons."""
+"""Admin-app screens for the membership register, groups & fellowships, inductions, sermons and events."""
 
 import csv
 import io
@@ -19,6 +19,8 @@ from core.utils import csv_response, parse_date, today
 from . import services
 from .forms import (
     BulkInductForm,
+    EventForm,
+    EventsPageForm,
     GroupForm,
     InductForm,
     MemberForm,
@@ -26,7 +28,7 @@ from .forms import (
     PortalAccountForm,
     SermonForm,
 )
-from .models import Group, GroupMembership, Member, Sermon
+from .models import Event, Group, GroupMembership, Member, Sermon
 from .services import MembershipError
 
 # ------------------------------------------------------------------- members
@@ -474,6 +476,56 @@ def sermon_media(request, pk, kind):
     sermon = get_object_or_404(Sermon, pk=pk)
     field = {"audio": sermon.audio_file, "video": sermon.video_file, "notes": sermon.notes_file}.get(kind)
     return ranged_file_response(request, field, as_attachment=kind == "notes")
+
+
+# ------------------------------------------------------------------- events
+
+@require_cap("manage_events")
+def event_list(request):
+    from core.models import ChurchProfile
+
+    from .website_events import sync_church_events
+
+    profile = ChurchProfile.get()
+    page_form = EventsPageForm(instance=profile)
+    if request.method == "POST":
+        if "events_page" in request.POST:  # the website's events page address was saved
+            page_form = EventsPageForm(request.POST, instance=profile)
+            if page_form.is_valid():
+                profile = page_form.save()
+                if not profile.events_page:
+                    removed, _ = Event.objects.exclude(source_key="").delete()
+                    ChurchProfile.objects.filter(pk=1).update(events_synced_at=None, events_sync_error="")
+                    messages.success(request, "The website page was removed." + (" Its events are no longer shown to members." if removed else ""))
+                    return redirect("members:event_list")
+        if page_form.is_valid() or "events_page" not in request.POST:
+            if profile.events_page:
+                result, error = sync_church_events()
+                if error:
+                    messages.error(request, f"Couldn't read the events from the website: {error}")
+                else:
+                    messages.success(request, f"Synced with the website: {result}")
+            return redirect("members:event_list")
+    events = Event.upcoming(queryset=Event.objects.all())
+    shown = {e.pk for e in events}
+    past = [e for e in Event.objects.all() if e.pk not in shown]
+    return render(request, "members/event_list.html", {"events": events, "past": past, "page_form": page_form, "profile": profile})
+
+
+@require_cap("manage_events")
+def event_edit(request, pk=None):
+    event = get_object_or_404(Event, pk=pk) if pk else None
+    form = EventForm(request.POST or None, instance=event)
+    if request.method == "POST":
+        if "delete" in request.POST and event and not event.from_website:
+            event.delete()
+            messages.success(request, "Event deleted.")
+            return redirect("members:event_list")
+        if form.is_valid():
+            event = form.save()
+            messages.success(request, "Event saved." + (" Members can see it in the members app." if event.is_published else " Members can't see it."))
+            return redirect("members:event_list")
+    return render(request, "members/event_form.html", {"form": form, "event": event})
 
 
 def congregation_snapshot():

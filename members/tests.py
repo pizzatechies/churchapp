@@ -1,4 +1,5 @@
-from datetime import date
+import re
+from datetime import date, timedelta
 
 from django.core.files.base import ContentFile
 from django.test import RequestFactory, override_settings
@@ -234,3 +235,246 @@ class GivingLinkTests(ChurchTestCase):
         self.member.refresh_from_db()
         self.assertEqual(self.member.donor, self.by_phone)
         self.assertContains(self.client.get(reverse("members:link_giving")), "Every member with an app login is linked")
+
+
+# ------------------------------------------------------------------- events
+WEBSITE_EVENTS = """<!doctype html><html><head><title>Weekly Events</title>
+<script src="js/site-config.js"></script><script src="js/main.js" defer></script></head><body>
+<article class="event-card event-card--featured" id="sunday-service" data-event data-title="Sunday Service" data-day="0"
+  data-start="09:30" data-end="12:30" data-desc="Prayers, worship and the sermon. Everyone is welcome.">
+  <div class="event-card__body"><h3>Sunday Service</h3>
+  <p>Our main gathering of the week.</p>
+  <ol class="timeline">
+    <li><span class="t">9:30 am</span><div><strong>Prayers</strong><span>We begin by seeking God together.</span></div></li>
+    <li><span class="t">10:00 – 11:00 am</span><div><strong>Worship</strong><span>An hour of praise.</span></div></li>
+  </ol>
+  <div data-calendar hidden><p class="calendar-actions__label">Add to your calendar</p></div></div>
+</article>
+<article id="tuesday-prayers" data-event data-online data-title="Tuesday Prayers" data-day="2" data-start="20:00" data-end="21:00"
+  data-desc="A weekly hour of united prayer, online.">
+  <h3>Tuesday Prayers</h3><p>Join us online each Tuesday.</p>
+  <ul class="checklist"><li>Join from your phone</li><li>Pray out loud or quietly &mdash; as you like</li></ul>
+</article>
+<article id="broken" data-event data-title="No time" data-day="3"></article>
+</body></html>"""
+
+WEBSITE_CONFIG = """window.SITE_CONFIG = { phone: "", address: "",
+  mapLinkUrl: "https://maps.app.goo.gl/abc123", meetUrl: "https://meet.google.com/abc-defg-hij", social: {} };"""
+
+
+def fake_website(pages):
+    def fetch(url):
+        from members.website_events import SyncError
+
+        if url not in pages:
+            raise SyncError("The website answered with error 404 for that page.")
+        return pages[url]
+    return fetch
+
+
+SITE = {"https://church.example/events.html": WEBSITE_EVENTS, "https://church.example/js/site-config.js": WEBSITE_CONFIG}
+
+
+class WebsiteEventsTests(ChurchTestCase):
+    def sync(self, pages=SITE):
+        from unittest import mock
+
+        from members import website_events
+
+        with mock.patch.object(website_events, "fetch", fake_website(pages)):
+            return website_events.sync("https://church.example/events.html")
+
+    def test_events_come_from_the_website(self):
+        from members.models import Event
+
+        result = self.sync()
+        self.assertEqual((result.found, result.added), (2, 2))
+        sunday, tuesday = Event.objects.order_by("position")
+        self.assertEqual((sunday.title, sunday.weekday, str(sunday.start_time), str(sunday.end_time)), ("Sunday Service", 6, "09:30:00", "12:30:00"))
+        self.assertEqual((sunday.is_online, sunday.join_url, sunday.map_url, sunday.is_featured), (False, "", "https://maps.app.goo.gl/abc123", True))
+        self.assertEqual(sunday.description, "Our main gathering of the week.")
+        self.assertEqual(sunday.programme_items[1], {"time": "10:00 – 11:00 am", "title": "Worship", "note": "An hour of praise."})
+        self.assertEqual((tuesday.weekday, tuesday.is_online, tuesday.join_url), (1, True, "https://meet.google.com/abc-defg-hij"))
+        self.assertEqual(tuesday.expect_items, ["Join from your phone", "Pray out loud or quietly — as you like"])
+        self.assertEqual((tuesday.join_label, sunday.time_label, tuesday.time_label), ("Join on Google Meet", "9:30 am – 12:30 pm", "8:00 – 9:00 pm"))
+
+    def test_changes_on_the_website_reach_the_app_and_the_office_keeps_its_choices(self):
+        from members.models import Event
+
+        self.sync()
+        Event.objects.filter(source_key="tuesday-prayers").update(is_published=False)
+        mine = Event.objects.create(title="Youth camp", repeat=Event.ONCE, date=date.today() + timedelta(days=30), start_time="08:00")
+        moved = WEBSITE_EVENTS.replace('data-start="20:00" data-end="21:00"', 'data-start="19:30" data-end="20:30"')
+        moved = moved.replace('<article class="event-card event-card--featured" id="sunday-service"', '<article id="sunday-service-old"')
+        result = self.sync({**SITE, "https://church.example/events.html": moved})
+        self.assertEqual((result.added, result.updated, result.removed), (1, 1, 1))  # Sunday's id changed: a new event
+        tuesday = Event.objects.get(source_key="tuesday-prayers")
+        self.assertEqual((str(tuesday.start_time), tuesday.is_published), ("19:30:00", False))  # still hidden, as the office set
+        self.assertTrue(Event.objects.filter(pk=mine.pk).exists())  # events added in the app are never touched
+        self.assertEqual(str(self.sync({**SITE, "https://church.example/events.html": moved})), "2 events on the website; nothing had changed.")
+
+    def test_a_page_without_events_changes_nothing(self):
+        from members.models import Event
+        from members.website_events import SyncError
+
+        self.sync()
+        with self.assertRaisesMessage(SyncError, "No events were found"):
+            self.sync({"https://church.example/events.html": "<html><body><h1>Oops</h1></body></html>"})
+        self.assertEqual(Event.objects.count(), 2)
+
+    def test_events_still_come_without_the_site_settings_file(self):
+        self.sync({"https://church.example/events.html": WEBSITE_EVENTS})
+        from members.models import Event
+
+        self.assertEqual(Event.objects.get(source_key="tuesday-prayers").join_url, "")
+
+    def test_only_public_websites_are_read(self):
+        from members.website_events import SyncError, check_url
+
+        for url in ["http://127.0.0.1/", "http://169.254.169.254/latest/meta-data/", "http://10.0.0.5/events", "ftp://church.example/", "events.html"]:
+            with self.subTest(url=url), self.assertRaises(SyncError):
+                check_url(url)
+
+    def test_the_hourly_job_syncs_each_church(self):
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from core.models import ChurchProfile
+        from members import website_events
+
+        profile = ChurchProfile.get()
+        profile.events_page = "https://church.example/events.html"
+        profile.save()
+        out = StringIO()
+        with mock.patch.object(website_events, "fetch", fake_website(SITE)):
+            call_command("sync_website_events", "--church", "test", stdout=out)
+        self.assertIn("test: 2 events on the website, 2 added.", out.getvalue())
+        profile.refresh_from_db()
+        self.assertTrue(profile.events_synced_at and not profile.events_sync_error)
+
+
+class EventTimeTests(ChurchTestCase):
+    """When events are on, in the church's time zone (Nairobi in the tests)."""
+
+    def at(self, text):
+        from datetime import datetime
+
+        from django.utils import timezone
+
+        return datetime.fromisoformat(text).replace(tzinfo=timezone.get_current_timezone())
+
+    def setUp(self):
+        from members.models import Event
+
+        from datetime import time
+
+        self.sunday = Event.objects.create(title="Sunday Service", weekday=6, start_time=time(9, 30), end_time=time(12, 30))
+        self.tuesday = Event.objects.create(title="Tuesday Prayers", weekday=1, start_time=time(20), end_time=time(21), is_online=True,
+                                            join_url="https://meet.google.com/abc-defg-hij")
+        self.hidden = Event.objects.create(title="Hidden", weekday=2, start_time="10:00", is_published=False)
+        self.past = Event.objects.create(title="Last year's camp", repeat=Event.ONCE, date=date(2025, 8, 1), start_time="09:00")
+
+    def test_what_is_on_now_and_next(self):
+        from members.models import Event
+
+        # 2026-12-06 is a Sunday.
+        now = self.at("2026-12-06T10:15")
+        events = Event.upcoming(now)
+        self.assertEqual([e.title for e in events], ["Sunday Service", "Tuesday Prayers"])  # hidden and past ones left out
+        self.assertTrue(events[0].live)
+        self.assertEqual(events[0].status_label(now), "Happening now · until 12:30 pm")
+        self.assertEqual(Event.upcoming(self.at("2026-12-08T19:40"))[0].status_label(self.at("2026-12-08T19:40")), "Starts in 20 min · 8:00 pm")
+        self.assertEqual(self.tuesday.status_label(self.at("2026-12-08T09:00")), "Tonight at 8:00 pm")
+        self.assertEqual(self.sunday.status_label(self.at("2026-12-05T18:00")), "Tomorrow at 9:30 am")
+        self.assertEqual(self.sunday.status_label(self.at("2026-12-06T13:00")), "Next Sunday at 9:30 am")
+        self.assertEqual(self.sunday.status_label(self.at("2026-12-02T08:00")), "Sunday at 9:30 am")
+
+    def test_calendar_invites(self):
+        now = self.at("2026-12-07T12:00")
+        ics = self.tuesday.ics("Grace Chapel", host="members.example.org", now=now)
+        self.assertIn("DTSTART:20261208T170000Z\r\n", ics)  # 8 pm in Nairobi
+        self.assertIn("RRULE:FREQ=WEEKLY;BYDAY=TU\r\n", ics)
+        self.assertIn("SUMMARY:Tuesday Prayers — Grace Chapel\r\n", ics)
+        self.assertIn("LOCATION:https://meet.google.com/abc-defg-hij\r\n", ics)
+        self.assertTrue(all(len(line.encode()) <= 75 for line in ics.split("\r\n")))
+        url = self.tuesday.google_calendar_url("Grace Chapel", now=now)
+        self.assertIn("dates=20261208T170000Z/20261208T180000Z", url)
+        self.assertIn("recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DTU", url)
+
+
+@override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home")
+class MembersAppEventsTests(ChurchTestCase):
+    def setUp(self):
+        from members.models import Event
+
+        self.member = make_member("Achieng", "Odhiambo")
+        self.user = services.set_portal_account(self.member, "achieng", "a-good-pass-123")
+        from core.models import AccountProfile
+
+        AccountProfile.password_set_by_someone_else(self.user, False)
+        self.event = Event.objects.create(title="Tuesday Prayers", weekday=1, start_time="20:00", end_time="21:00", is_online=True,
+                                          join_url="https://meet.google.com/abc-defg-hij", summary="An hour of prayer.")
+        Event.objects.create(title="Secret planning", weekday=3, start_time="18:00", is_published=False)
+        self.client.force_login(self.user)
+
+    def test_members_see_the_events_and_can_add_them_to_their_calendar(self):
+        page = self.client.get("/events/")
+        self.assertContains(page, "Tuesday Prayers")
+        self.assertContains(page, 'href="https://meet.google.com/abc-defg-hij"')
+        self.assertContains(page, "Join on Google Meet")
+        self.assertNotContains(page, "Secret planning")
+        self.assertContains(self.client.get("/"), "Up next")  # on the home page too
+        ics_url = re.search(r'href="(/events/calendar/[^"]+\.ics)"', page.content.decode()).group(1)
+        self.client.logout()
+        invite = self.client.get(ics_url)  # opened by the phone's calendar or browser, which isn't signed in
+        self.assertEqual((invite.status_code, invite["Content-Type"]), (200, "text/calendar; charset=utf-8"))
+        self.assertIn(b"BEGIN:VEVENT", invite.content)
+        self.assertEqual(self.client.get("/events/calendar/not-a-real-link.ics").status_code, 404)
+        self.assertRedirects(self.client.get("/events/"), "/login/?next=/events/", fetch_redirect_response=False)
+
+
+class AdminEventsTests(ChurchTestCase):
+    def test_the_office_links_the_website_and_events_follow(self):
+        from unittest import mock
+
+        from core.models import ChurchProfile
+        from core.permissions import SECRETARY
+        from members import website_events
+        from members.models import Event
+
+        self.client.force_login(self.users[SECRETARY])
+        with mock.patch.object(website_events, "fetch", fake_website(SITE)):
+            page = self.client.post(reverse("members:event_list"), {"events_page": "https://church.example/events.html"}, follow=True)
+        self.assertContains(page, "Synced with the website: 2 events on the website, 2 added.")
+        self.assertContains(page, "Tuesday Prayers")
+        self.assertEqual(ChurchProfile.get().events_page, "https://church.example/events.html")
+        # A website event: only whether members see it is changed here.
+        tuesday = Event.objects.get(source_key="tuesday-prayers")
+        self.assertNotContains(self.client.get(reverse("members:event_edit", args=[tuesday.pk])), 'name="title"')
+        self.client.post(reverse("members:event_edit", args=[tuesday.pk]), {"title": "Hacked"})
+        tuesday.refresh_from_db()
+        self.assertEqual((tuesday.title, tuesday.is_published), ("Tuesday Prayers", False))
+        # A bad address is explained.
+        with mock.patch.object(website_events, "fetch", fake_website({})):
+            page = self.client.post(reverse("members:event_list"), {"sync": ""}, follow=True)
+        self.assertContains(page, "Couldn&#x27;t read the events from the website: The website answered with error 404")
+        # Removing the page removes its events.
+        self.client.post(reverse("members:event_list"), {"events_page": ""})
+        self.assertFalse(Event.objects.exists())
+
+    def test_adding_an_event_by_hand(self):
+        from core.permissions import MEDIA_TEAM
+        from members.models import Event
+
+        self.client.force_login(self.users[MEDIA_TEAM])
+        data = {"title": "Youth Night", "repeat": "weekly", "start_time": "18:00", "is_online": "on", "is_published": "on"}
+        page = self.client.post(reverse("members:event_create"), data)
+        self.assertContains(page, "Choose the day it happens each week.")
+        self.assertContains(page, "Add the link people use to join.")
+        self.client.post(reverse("members:event_create"), {**data, "weekday": "4", "join_url": "https://zoom.us/j/123"})
+        event = Event.objects.get(title="Youth Night")
+        self.assertEqual((event.day_label, event.join_label), ("Every Friday", "Join on Zoom"))
+        self.client.force_login(self.treasurer)
+        self.assertEqual(self.client.get(reverse("members:event_list")).status_code, 403)

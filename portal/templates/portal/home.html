@@ -4,9 +4,10 @@
   <div>
     <div class="portal-hero-kicker">Welcome back</div>
     <h1 class="h3 mb-1">{{ member.title|default:"" }} {{ member.first_name }}</h1>
-    <p class="mb-0">Stay connected with your fellowships and catch up on recent sermons.</p>
+    <p class="mb-0">Stay connected with your fellowships, church events and recent sermons.</p>
   </div>
 </section>
+{% if next_event %}{% with e=next_event show_all=True %}{% include "portal/_next_event.html" %}{% endwith %}{% endif %}
 
 <div class="row g-3">
   <div class="col-lg-7">
@@ -56,3 +57,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}{% include "portal/_next_event_script.html" %}{% endblock %}

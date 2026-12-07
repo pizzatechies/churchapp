@@ -39,13 +39,14 @@
     <ul class="nav flex-column">
       <li><a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
 
-      {% if caps.view_members or caps.manage_sermons %}
+      {% if caps.view_members or caps.manage_sermons or caps.manage_events %}
       <li class="nav-heading">Congregation</li>
       {% if caps.view_members %}
       <li><a class="nav-link {% if '/congregation/members' in path %}active{% endif %}" href="{% url 'members:member_list' %}"><i class="bi bi-person-vcard"></i> Members</a></li>
       <li><a class="nav-link {% if '/congregation/groups' in path %}active{% endif %}" href="{% url 'members:group_list' %}"><i class="bi bi-people-fill"></i> Groups &amp; fellowships</a></li>
       {% endif %}
       {% if caps.manage_sermons %}<li><a class="nav-link {% if '/congregation/sermons' in path %}active{% endif %}" href="{% url 'members:sermon_list' %}"><i class="bi bi-mic"></i> Sermons</a></li>{% endif %}
+      {% if caps.manage_events %}<li><a class="nav-link {% if '/congregation/events' in path %}active{% endif %}" href="{% url 'members:event_list' %}"><i class="bi bi-calendar-event"></i> Events</a></li>{% endif %}
       {% if caps.view_members %}<li><a class="nav-link {% if '/congregation/summary' in path %}active{% endif %}" href="{% url 'members:summary' %}"><i class="bi bi-gender-ambiguous"></i> Membership summary</a></li>{% endif %}
       {% endif %}
 

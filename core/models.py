@@ -123,6 +123,13 @@ class ChurchProfile(models.Model):
                   "background is placed on white. It becomes the icon of both apps on phones' home screens, and of "
                   "the church's own edition of the phone app.",
     )
+    events_page = models.URLField(
+        "Website events page", blank=True,
+        help_text="The page of the church's website that lists its events, e.g. https://yourchurch.org/events.html. "
+                  "The members app shows the same events and checks the page every hour.",
+    )
+    events_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
+    events_sync_error = models.CharField(max_length=300, blank=True, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

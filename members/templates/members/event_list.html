@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% block page_title %}Events{% endblock %}
+{% block page_subtitle %}<p class="text-body-secondary mb-0">Services and gatherings members see in {{ brand.product_name }} Connect, the members app, with buttons to join online, get directions or add them to their calendar.</p>{% endblock %}
+{% block actions %}<a href="{% url 'members:event_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add event</a>{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-header"><i class="bi bi-globe"></i> From your website</div>
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-start" novalidate>{% csrf_token %}
+      <div class="col-md-8">
+        <label class="form-label small mb-1" for="{{ page_form.events_page.id_for_label }}">{{ page_form.events_page.label }}</label>
+        {{ page_form.events_page }}
+        {% if page_form.events_page.errors %}<ul class="errorlist">{% for e in page_form.events_page.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="form-text">{{ page_form.events_page.help_text }} Leave it empty to manage events only here.</div>
+      </div>
+      <div class="col-md-4 d-flex gap-2 pt-md-4">
+        <button class="btn btn-outline-primary"><i class="bi bi-save"></i> Save</button>
+      </div>
+    </form>
+    {% if profile.events_page %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small">
+      {% if profile.events_sync_error %}<span class="text-danger"><i class="bi bi-exclamation-triangle"></i> Last check{% if profile.events_synced_at %} ({{ profile.events_synced_at|timesince }} ago){% endif %}: {{ profile.events_sync_error }}</span>
+      {% elif profile.events_synced_at %}<span class="text-body-secondary"><i class="bi bi-check-circle text-success"></i> Last checked {{ profile.events_synced_at|timesince }} ago.</span>{% endif %}
+      <form method="post" class="ms-auto">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" name="sync"><i class="bi bi-arrow-repeat"></i> Sync now</button></form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card table-card">
+  <table class="table table-hover">
+    <thead><tr><th>Event</th><th>When</th><th>Where</th><th>From</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+      <tr data-href="{% url 'members:event_edit' e.pk %}">
+        <td><a href="{% url 'members:event_edit' e.pk %}">{{ e.title }}</a>{% if e.is_featured %} <i class="bi bi-star-fill text-gold" title="Highlighted"></i>{% endif %}{% if e.summary %}<div class="small text-body-secondary">{{ e.summary|truncatechars:90 }}</div>{% endif %}</td>
+        <td class="text-nowrap">{{ e.day_label }}<div class="small text-body-secondary">{{ e.time_label }}{% if e.live %} · <span class="text-success fw-semibold">on now</span>{% endif %}</div></td>
+        <td class="small">{% if e.is_online %}<i class="bi bi-camera-video"></i> Online · {{ e.online_label }}{% elif e.location %}<i class="bi bi-geo-alt"></i> {{ e.location }}{% elif e.map_url %}<i class="bi bi-geo-alt"></i> Map link{% endif %}</td>
+        <td class="small">{% if e.from_website %}<span class="badge text-bg-light border"><i class="bi bi-globe"></i> Website</span>{% else %}Added here{% endif %}</td>
+        <td>{% if e.is_published %}<span class="badge text-bg-success">Shown</span>{% else %}<span class="badge text-bg-secondary">Hidden</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty-state"><i class="bi bi-calendar-event"></i>No events yet. Add your website's events page above, or add your Sunday service and weekly meetings here.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if past %}
+<h2 class="h6 mt-4 text-body-secondary">Past</h2>
+<div class="card table-card"><table class="table table-sm">
+  <tbody>{% for e in past %}<tr data-href="{% url 'members:event_edit' e.pk %}"><td><a href="{% url 'members:event_edit' e.pk %}">{{ e.title }}</a></td><td class="text-nowrap small">{{ e.day_label }} · {{ e.time_label }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

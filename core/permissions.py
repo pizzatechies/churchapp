@@ -27,9 +27,9 @@ ROLE_DESCRIPTIONS = {
     BOOKKEEPER: "Day-to-day entry: giving, expenses, payments, journal entries and reconciliations.",
     FINANCE_COMMITTEE: "Reviews reports, approves expenses and sets budgets.",
     OFFERING_COUNTER: "Counts and records offerings and maintains donor records. No access to reports.",
-    VIEWER: "Sees financial reports and the members directory, and uploads sermons. No individual giving or payroll.",
-    SECRETARY: "Keeps the membership register, groups and fellowships, inductions and sermons. No finances.",
-    MEDIA_TEAM: "Uploads and publishes sermons only.",
+    VIEWER: "Sees financial reports and the members directory, and publishes sermons and events. No individual giving or payroll.",
+    SECRETARY: "Keeps the membership register, groups and fellowships, inductions, sermons and events. No finances.",
+    MEDIA_TEAM: "Publishes sermons and events only.",
 }
 
 _FULL = [ADMINISTRATOR, TREASURER]
@@ -57,6 +57,7 @@ CAPABILITIES = {
     "view_members": [ADMINISTRATOR, VIEWER, SECRETARY],
     "manage_members": [ADMINISTRATOR, SECRETARY],
     "manage_sermons": [ADMINISTRATOR, VIEWER, SECRETARY, MEDIA_TEAM],
+    "manage_events": [ADMINISTRATOR, VIEWER, SECRETARY, MEDIA_TEAM],
 }
 
 

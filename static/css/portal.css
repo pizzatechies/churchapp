@@ -95,3 +95,43 @@ html.pip-active .sermon-player video { width: 100%; height: 100%; object-fit: co
 .gift-more summary { cursor: pointer; list-style: none; border-top: 1px solid var(--app-border); }
 .gift-more summary::-webkit-details-marker { display: none; }
 .gift-more[open] summary { display: none; }
+
+/* Events: "Up next" and the event cards. */
+.min-w-0 { min-width: 0; }
+.next-event {
+  border-radius: 16px; padding: 18px 20px; margin-bottom: 20px; color: #fff;
+  background: linear-gradient(120deg, var(--royal-700), var(--royal-600));
+}
+.next-event.is-live { background: linear-gradient(120deg, #0f5132, #198754); }
+.next-event-kicker { color: var(--gold-300); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.72rem; font-weight: 700; }
+.next-event.is-live .next-event-kicker { color: #d1f5e0; }
+.next-event-title { font-size: 1.2rem; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+.next-event-when { color: #e3e9fb; font-weight: 600; }
+.next-event-where { color: #c9d4f5; font-size: 0.85rem; margin-top: 2px; }
+.next-event .btn-outline-light { --bs-btn-hover-color: var(--royal-700); }
+.event-day {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center; width: 52px; height: 52px; flex: 0 0 52px;
+  border-radius: 12px; background: var(--app-accent-soft); color: var(--royal-700); font-weight: 800; font-size: 0.8rem;
+  letter-spacing: 0.06em; line-height: 1.05;
+}
+[data-bs-theme="dark"] .event-day { color: #b7c9fa; }
+.event-day-light, [data-bs-theme="dark"] .event-day-light { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 2px;
+  vertical-align: 1px; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.event-programme { list-style: none; padding: 0; margin: 0 0 8px; border-left: 2px solid var(--app-border); }
+.event-programme li { display: flex; gap: 12px; padding: 6px 0 6px 12px; position: relative; }
+.event-programme li::before { content: ""; position: absolute; left: -6px; top: 13px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--app-gold); border: 2px solid var(--app-card-bg); }
+.event-programme .t { flex: 0 0 auto; min-width: 7.5rem; font-size: 0.85rem; color: var(--bs-secondary-color); font-weight: 600; }
+.event-programme strong { display: block; }
+.event-programme div span { display: block; font-size: 0.875rem; color: var(--bs-secondary-color); }
+@media (max-width: 420px) { .event-programme li { flex-direction: column; gap: 0; } .event-programme .t { min-width: 0; } }
+.event-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 8px 0 0; }
+.event-chips li { padding: 3px 10px; border-radius: 999px; background: var(--app-accent-soft); font-size: 0.8rem; color: var(--bs-body-color); }
+.event-chips li.is-online { background: var(--app-gold-soft); }
+.event-checklist { list-style: none; padding: 0; margin: 0; }
+.event-checklist li { position: relative; padding: 2px 0 2px 24px; font-size: 0.9rem; }
+.event-checklist li::before { content: "\f633"; font-family: "bootstrap-icons"; position: absolute; left: 0; top: 2px; color: var(--bs-success); }
+.event-calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--app-border); padding-top: 12px; }

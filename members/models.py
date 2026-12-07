@@ -1,5 +1,5 @@
 """
-Congregation records: members, groups & fellowships, and sermons.
+Congregation records: members, groups & fellowships, sermons and events.
 
 Nothing in this app is financial. It is shared by the admin app (where staff
 manage it) and the members app, Ecclesia Connect (where members see their own
@@ -7,13 +7,16 @@ groups, browse fellowships and listen to sermons).
 """
 
 import re
-from datetime import date
+from datetime import date, datetime, timedelta
+from datetime import timezone as dt_timezone
+from urllib.parse import quote, urlsplit
 
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.urls import reverse
+from django.utils import timezone
 
 from core.photos import photo_upload_path
 from core.utils import today
@@ -403,3 +406,260 @@ class Sermon(models.Model):
     @property
     def has_media(self):
         return bool(self.video_url or self.audio_file or self.video_file)
+
+
+def clock(t):
+    """9:30 am, 8:00 pm (the way the church's website writes times)."""
+    return f"{t.hour % 12 or 12}:{t.minute:02d} {'pm' if t.hour >= 12 else 'am'}"
+
+
+def clock_range(start, end):
+    """9:30 am – 12:30 pm, or 8:00 – 9:00 pm when both are in the same half of the day."""
+    if not end:
+        return clock(start)
+    if (start.hour >= 12) == (end.hour >= 12):
+        return f"{clock(start)[:-3]} – {clock(end)}"
+    return f"{clock(start)} – {clock(end)}"
+
+
+class Event(models.Model):
+    """
+    A gathering members see in the members app: a weekly service or meeting, or an event on one date.
+
+    Events either come from the church's website (source_key is set, and members/website_events.py keeps
+    them the same as the website) or are added in the admin app.
+    """
+
+    WEEKLY = "weekly"
+    ONCE = "once"
+    REPEAT_CHOICES = [(WEEKLY, "Every week"), (ONCE, "On one date")]
+    WEEKDAYS = [(0, "Monday"), (1, "Tuesday"), (2, "Wednesday"), (3, "Thursday"), (4, "Friday"), (5, "Saturday"), (6, "Sunday")]
+
+    title = models.CharField(max_length=120)
+    summary = models.CharField(max_length=300, blank=True, help_text="One sentence. Also used in calendar invites.")
+    description = models.TextField(blank=True)
+    repeat = models.CharField("Happens", max_length=10, choices=REPEAT_CHOICES, default=WEEKLY)
+    weekday = models.PositiveSmallIntegerField("Day", choices=WEEKDAYS, null=True, blank=True)
+    date = models.DateField(null=True, blank=True, help_text="For an event on one date.")
+    start_time = models.TimeField("Starts")
+    end_time = models.TimeField("Ends", null=True, blank=True)
+    is_online = models.BooleanField("Held online", default=False)
+    join_url = models.URLField("Online meeting link", blank=True, help_text="A Google Meet, Zoom or YouTube live link.")
+    location = models.CharField("Where", max_length=200, blank=True, help_text="For gatherings in person.")
+    map_url = models.URLField("Map link", blank=True, help_text="Google Maps → Share → Copy link.")
+    programme = models.TextField(
+        blank=True, help_text="Optional. One part per line: time | name | note, e.g. 10:00 – 11:00 am | Worship | An hour of praise.",
+    )
+    what_to_expect = models.TextField(blank=True, help_text="Optional. One point per line.")
+    is_featured = models.BooleanField("Highlight it", default=False)
+    is_published = models.BooleanField("Shown to members", default=True)
+    source_key = models.CharField(max_length=120, blank=True, editable=False, help_text="Set for events that come from the church's website.")
+    position = models.PositiveSmallIntegerField(default=0, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "weekday", "date", "start_time", "id"]
+
+    def __str__(self):
+        return self.title
+
+    def get_absolute_url(self):
+        return reverse("members:event_edit", args=[self.pk])
+
+    @property
+    def from_website(self):
+        return bool(self.source_key)
+
+    # ------------------------------------------------------------- when it happens
+    @property
+    def duration(self):
+        if not self.end_time:
+            return timedelta(hours=1)
+        span = datetime.combine(date.min, self.end_time) - datetime.combine(date.min, self.start_time)
+        return span if span > timedelta(0) else span + timedelta(days=1)  # ends after midnight
+
+    def occurrence(self, now=None):
+        """(start, end) of the time it is on now or next, as aware datetimes. None once a one-date event is over."""
+        now = now or timezone.now()
+        tz = timezone.get_current_timezone()
+        if self.repeat == self.ONCE:
+            if not self.date:
+                return None
+            start = datetime.combine(self.date, self.start_time, tzinfo=tz)
+            end = start + self.duration
+            return (start, end) if end > now else None
+        if self.weekday is None:
+            return None
+        local = timezone.localtime(now, tz).date()
+        day = local + timedelta(days=(self.weekday - local.weekday()) % 7 - 7)  # last week's, in case it's still on
+        for _ in range(3):
+            start = datetime.combine(day, self.start_time, tzinfo=tz)
+            end = start + self.duration
+            if end > now:
+                return start, end
+            day += timedelta(days=7)
+        return None
+
+    @classmethod
+    def upcoming(cls, now=None, queryset=None):
+        """Published events that are on now or still to come, soonest first, each with .start, .end and .live."""
+        now = now or timezone.now()
+        events = []
+        for event in (queryset if queryset is not None else cls.objects.filter(is_published=True)):
+            occ = event.occurrence(now)
+            if occ:
+                event.start, event.end = occ
+                event.live = event.start <= now
+                event.at_label = clock(timezone.localtime(event.start).time())
+                event.until_label = clock(timezone.localtime(event.end).time())
+                events.append(event)
+        return sorted(events, key=lambda e: (not e.live, e.start, e.position))
+
+    @property
+    def day_badge(self):
+        """SUN, or 14 FEB for an event on one date."""
+        if self.repeat == self.ONCE and self.date:
+            return self.date.strftime("%d %b").lstrip("0").upper()
+        return self.get_weekday_display()[:3].upper() if self.weekday is not None else ""
+
+    @property
+    def day_label(self):
+        """Every Sunday, or Saturday 14 February 2027."""
+        if self.repeat == self.ONCE:
+            return f"{self.date:%A} {self.date.day} {self.date:%B %Y}" if self.date else ""
+        return f"Every {self.get_weekday_display()}" if self.weekday is not None else ""
+
+    @property
+    def time_label(self):
+        return clock_range(self.start_time, self.end_time)
+
+    def status_label(self, now=None):
+        """Happening now · until 12:30 pm / Starts in 20 min / Tonight at 8:00 pm / Tomorrow at 9:30 am / Sunday at 9:30 am."""
+        now = now or timezone.now()
+        occ = getattr(self, "start", None) and (self.start, self.end) or self.occurrence(now)
+        if not occ:
+            return ""
+        start, end = occ
+        if start <= now:
+            return f"Happening now · until {clock(timezone.localtime(end).time())}"
+        minutes = int((start - now).total_seconds() // 60)
+        at = clock(timezone.localtime(start).time())
+        if minutes < 60:
+            return f"Starts in {max(minutes, 1)} min · {at}"
+        days = (timezone.localtime(start).date() - timezone.localtime(now).date()).days
+        if days == 0:
+            return f"{'Tonight' if start.astimezone(timezone.get_current_timezone()).hour >= 17 else 'Today'} at {at}"
+        if days == 1:
+            return f"Tomorrow at {at}"
+        if days < 7:
+            return f"{timezone.localtime(start):%A} at {at}"
+        if days == 7:
+            return f"Next {timezone.localtime(start):%A} at {at}"
+        return f"{timezone.localtime(start):%a} {timezone.localtime(start).day} {timezone.localtime(start):%b} at {at}"
+
+    # ------------------------------------------------------------- what it says
+    @property
+    def programme_items(self):
+        items = []
+        for line in self.programme.splitlines():
+            parts = [p.strip() for p in line.split("|")]
+            if any(parts):
+                parts += [""] * (3 - len(parts))
+                items.append({"time": parts[0], "title": parts[1], "note": " | ".join(parts[2:]).strip(" |")})
+        return items
+
+    @property
+    def expect_items(self):
+        return [line.strip() for line in self.what_to_expect.splitlines() if line.strip()]
+
+    @property
+    def join_label(self):
+        host = (urlsplit(self.join_url).hostname or "").lower()
+        if host.endswith("meet.google.com"):
+            return "Join on Google Meet"
+        if host.endswith("zoom.us"):
+            return "Join on Zoom"
+        if "youtube" in host or host == "youtu.be":
+            return "Watch on YouTube"
+        if "facebook" in host:
+            return "Watch on Facebook"
+        return "Join online"
+
+    @property
+    def join_now_label(self):
+        return "Watch now" if self.join_label.startswith("Watch") else "Join now"
+
+    @property
+    def online_label(self):
+        return self.join_label.replace("Join on ", "").replace("Watch on ", "").replace("Join online", "Online")
+
+    # ------------------------------------------------------------- calendars
+    def _calendar_text(self):
+        text = self.summary or self.description
+        if self.join_url:
+            text = (text + "\n" if text else "") + f"{self.join_label}: {self.join_url}"
+        return text
+
+    def _calendar_place(self):
+        return self.join_url if self.is_online and self.join_url else (self.location or self.map_url)
+
+    def _calendar_times(self, now=None):
+        start, end = self.occurrence(now) or (None, None)
+        if not start:
+            return None
+        stamp = lambda d: d.astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: E731
+        byday = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"][start.astimezone(dt_timezone.utc).weekday()]
+        return stamp(start), stamp(end), (f"RRULE:FREQ=WEEKLY;BYDAY={byday}" if self.repeat == self.WEEKLY else "")
+
+    def google_calendar_url(self, church_name="", now=None):
+        times = self._calendar_times(now)
+        if not times:
+            return ""
+        start, end, rule = times
+        parts = [
+            "action=TEMPLATE", "text=" + quote(f"{self.title} — {church_name}" if church_name else self.title),
+            f"dates={start}/{end}", "details=" + quote(self._calendar_text()),
+        ]
+        if rule:
+            parts.append("recur=" + quote(rule))
+        if self._calendar_place():
+            parts.append("location=" + quote(self._calendar_place()))
+        return "https://calendar.google.com/calendar/render?" + "&".join(parts)
+
+    def ics(self, church_name="", host="ecclesia", now=None):
+        """A calendar invite (.ics) that Apple Calendar, Outlook and Google Calendar can add."""
+        times = self._calendar_times(now)
+        if not times:
+            return ""
+        start, end, rule = times
+
+        def esc(text):
+            return str(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")
+
+        def fold(line):
+            out = []
+            while len(line.encode()) > 74:
+                cut = 74
+                while len(line[:cut].encode()) > 74:
+                    cut -= 1
+                out.append(line[:cut])
+                line = line[cut:]
+            return "\r\n ".join(out + [line])
+
+        lines = [
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pizza Technologies//Ecclesia//EN", "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH", "BEGIN:VEVENT", f"UID:event-{self.pk}@{host}",
+            "DTSTAMP:" + timezone.now().astimezone(dt_timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+            f"DTSTART:{start}", f"DTEND:{end}",
+        ]
+        if rule:
+            lines.append(rule)
+        lines += ["SUMMARY:" + esc(f"{self.title} — {church_name}" if church_name else self.title),
+                  "DESCRIPTION:" + esc(self._calendar_text())]
+        if self._calendar_place():
+            lines.append("LOCATION:" + esc(self._calendar_place()))
+        if self.join_url:
+            lines.append("URL:" + self.join_url)
+        lines += ["END:VEVENT", "END:VCALENDAR"]
+        return "\r\n".join(fold(line) for line in lines) + "\r\n"

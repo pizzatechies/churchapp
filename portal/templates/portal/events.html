@@ -1,0 +1,53 @@
+{% extends "portal/base.html" %}
+{% block title %}Events{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-baseline mb-3"><h1 class="h3 mb-0">Events</h1>{% if events %}<span class="small text-body-secondary">Times are church time ({% now "T" %})</span>{% endif %}</div>
+{% if events %}
+{% with e=events.0 %}{% include "portal/_next_event.html" %}{% endwith %}
+<div class="row g-3 mt-1">
+  {% for e in events %}
+  <div class="{% if e.is_featured %}col-12{% else %}col-lg-6{% endif %}">
+    <article class="card h-100 event-card" id="event-{{ e.pk }}">
+      <div class="card-body">
+        <div class="d-flex align-items-start gap-3 mb-2">
+          <span class="event-day" aria-hidden="true">{{ e.day_badge }}</span>
+          <div class="flex-grow-1 min-w-0">
+            <h2 class="h5 mb-1">{{ e.title }}</h2>
+            <div class="small text-body-secondary">{{ e.day_label }} · {{ e.time_label }}</div>
+            {% if e.live %}<div class="small text-success fw-semibold"><span class="live-dot"></span> Happening now</div>{% endif %}
+          </div>
+        </div>
+        {% if e.description %}<p class="mb-2">{{ e.description }}</p>{% elif e.summary %}<p class="mb-2">{{ e.summary }}</p>{% endif %}
+        {% if e.programme_items %}
+        <ol class="event-programme">
+          {% for item in e.programme_items %}<li><span class="t">{{ item.time }}</span><div><strong>{{ item.title }}</strong>{% if item.note %}<span>{{ item.note }}</span>{% endif %}</div></li>{% endfor %}
+        </ol>
+        {% endif %}
+        <ul class="event-chips">
+          <li><i class="bi bi-clock"></i> {{ e.time_label }}</li>
+          <li><i class="bi bi-arrow-repeat"></i> {% if e.repeat == "weekly" %}Every week{% else %}One date{% endif %}</li>
+          {% if e.is_online %}<li class="is-online"><i class="bi bi-camera-video"></i> Online · {{ e.online_label }}</li>{% elif e.location %}<li><i class="bi bi-geo-alt"></i> {{ e.location }}</li>{% endif %}
+        </ul>
+        {% if e.expect_items %}
+        <h3 class="h6 mt-3 mb-2">What to expect</h3>
+        <ul class="event-checklist">{% for point in e.expect_items %}<li>{{ point }}</li>{% endfor %}</ul>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          {% if e.join_url %}<a class="btn btn-primary btn-sm" href="{{ e.join_url }}" target="_blank" rel="noopener noreferrer" data-external><i class="bi bi-camera-video"></i> {{ e.join_label }}</a>{% endif %}
+          {% if e.map_url and not e.is_online %}<a class="btn btn-outline-primary btn-sm" href="{{ e.map_url }}" target="_blank" rel="noopener noreferrer" data-external><i class="bi bi-sign-turn-right"></i> Get directions</a>{% endif %}
+        </div>
+        <div class="event-calendar mt-3">
+          <span class="small text-body-secondary me-1">Add to your calendar:</span>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ e.google_url }}" target="_blank" rel="noopener noreferrer" data-external><i class="bi bi-google"></i> Google</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{{ e.ics_url }}" {% if native_app %}target="_blank" data-external{% else %}download{% endif %}><i class="bi bi-calendar-plus"></i> Apple / Outlook</a>
+        </div>
+      </div>
+    </article>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty-state"><i class="bi bi-calendar-event"></i>No events have been added yet. Check back soon.</div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% include "portal/_next_event_script.html" %}{% endblock %}

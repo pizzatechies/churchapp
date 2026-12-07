@@ -9,8 +9,8 @@ Ecclesia gives a church everything it needs to run its finances properly and kee
 
 | App | Who uses it | What it does |
 |---|---|---|
-| **Ecclesia Admin** | Pastors, treasurer, bookkeeper, church secretary, finance committee, offering counters, media team | Full double-entry fund accounting, giving, expenses, payroll, budgets, assets, reports, **plus** the membership register, groups & fellowships, inductions and sermon uploads |
-| **Ecclesia Connect** | Church members | Fellowships, church groups, sermons, the member's own profile, **their own giving and statements**, and (when the church switches it on) **a summary of the church's finances for accountability**. No donor lists, payroll or data entry exist in this app |
+| **Ecclesia Admin** | Pastors, treasurer, bookkeeper, church secretary, finance committee, offering counters, media team | Full double-entry fund accounting, giving, expenses, payroll, budgets, assets, reports, **plus** the membership register, groups & fellowships, inductions, sermon uploads and church events |
+| **Ecclesia Connect** | Church members | Fellowships, church groups, church events, sermons, the member's own profile and photo, **their own giving and statements**, and (when the church switches it on) **a summary of the church's finances for accountability**. No donor lists, payroll or data entry exist in this app |
 
 It defaults to **Kenya** (Kenya Shillings, M-Pesa, PAYE/NSSF/SHIF/Housing Levy payroll, Africa/Nairobi time) and works for churches anywhere: pick a country on setup and change the currency, fiscal year, payroll rules and wording in *Church settings*.
 
@@ -46,14 +46,16 @@ It defaults to **Kenya** (Kenya Shillings, M-Pesa, PAYE/NSSF/SHIF/Housing Levy p
 - **Groups & fellowships**: fellowships, ministries/departments, home cells, choirs & worship teams, classes and committees with meeting day/time/place, leaders (chair, assistant, secretary, treasurer, patron).
 - **Induction**: induct one member from their profile or many at once from the group page; the system lists only eligible people and explains any refusal. Members' **requests to join** from the members app arrive in a queue for approval.
 - **Sermons**: upload audio, video and notes/slides, or link YouTube/Vimeo/Facebook; publish to the members app. Media streams with seeking support (HTTP range requests).
+- **Events**: Sunday services, weekly meetings and one-date events, held in person (with a map link) or online (Google Meet, Zoom, YouTube), with an order of service and "what to expect". Link the church website's events page and the members app shows the same events, checked every hour; or add them by hand.
 - **Members app logins**: create a member's login from their profile; staff logins and member logins are kept apart.
 
 ### Ecclesia Connect (Members app)
-- Home: your groups and meeting times, suggested fellowships you're eligible for, latest sermons.
+- Home: the next church gathering (with a *Join* button when it's online), your groups and meeting times, suggested fellowships you're eligible for, latest sermons.
 - Browse all groups, see leaders and meeting details, **request to join** (gender/age rules respected), withdraw a request.
 - Fellow-member lists are visible only to people in that group.
+- Events: what's on and when ("Happening now", "Tonight at 8:00 pm"), join online meetings, get directions, add any event to Google, Apple or Outlook calendars.
 - Sermons: search, filter by series, listen/watch in the app, download notes.
-- My profile: update contact details and password (name, gender and office notes are managed by the church office).
+- My profile: add a profile photo, update contact details and password (name, gender and office notes are managed by the church office).
 - **My giving**: the member's own gifts (once the offering is posted), giving by fund and month, pledge progress, last year's total, and a printable yearly giving statement. Members see only their own records; the church office links each member to their giving record (one by one or in bulk, with matches by email and phone suggested).
 - **Church finances** (for financial accountability): income by category, spending by area, monthly income against spending, progress against the approved budget, fund balances, campaign progress and the controls that protect the money (approval limits, two-person approvals, bank reconciliations, closed periods). Totals only: it never shows who gave what, and all staff costs appear as one "Staff & personnel" figure so nobody's pay can be worked out.
 - Both are switched on or off in **Church settings → Members app**, where the church also chooses how current the figures are: up to the end of last month (default), up to the date the books are closed through, or up to today.
@@ -312,9 +314,9 @@ Give each person one or more roles under *Users & roles*. Members don't need a r
 | **Bookkeeper** | Day-to-day entry: giving, expenses, payments, journal entries, reconciliations |
 | **Finance Committee** | Reports, expense approvals, budgets |
 | **Offering Counter** | Count and record offerings, maintain donor records; no reports |
-| **Pastor** | Financial reports and dashboard, members directory, sermons; no individual giving or payroll |
-| **Church Secretary** | Membership register, groups & fellowships, inductions, sermons; no finances |
-| **Media Team** | Upload and publish sermons only |
+| **Pastor** | Financial reports and dashboard, members directory, sermons and events; no individual giving or payroll |
+| **Church Secretary** | Membership register, groups & fellowships, inductions, sermons and events; no finances |
+| **Media Team** | Publish sermons and events only |
 
 Individual giving and payroll are confidential and visible only to the roles that need them. A member-only login is refused by the admin app, and a staff login without a member record is refused by the members app.
 
@@ -375,7 +377,7 @@ expenses/      vendors, bills, approvals, payments
 payroll/       staff, pay & deduction types, payroll runs, pay slips
 fixedassets/   asset register and depreciation
 reports/       financial and giving reports
-members/       membership register, groups & fellowships, inductions, sermons (admin side)
+members/       membership register, groups & fellowships, inductions, sermons, events (admin side)
 portal/        Ecclesia Connect, the members app
 ```
 

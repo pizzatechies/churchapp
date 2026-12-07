@@ -1,0 +1,26 @@
+<script>
+  // Keeps "Up next" right while the page stays open: "Starts in 5 min", then "Happening now".
+  (function () {
+    var card = document.querySelector("[data-next-event]");
+    if (!card) return;
+    var start = Date.parse(card.dataset.start), end = Date.parse(card.dataset.end);
+    var kicker = card.querySelector("[data-next-kicker]"), when = card.querySelector("[data-next-when]");
+    var shown = null;
+    function update() {
+      var now = Date.now();
+      if (now >= end) { if (shown !== "over") location.reload(); shown = "over"; return; }
+      if (now >= start) {
+        if (shown === "live") return;
+        shown = "live";
+        card.classList.add("is-live");
+        kicker.innerHTML = '<span class="live-dot"></span> Happening now';
+        when.textContent = "Happening now · until " + card.dataset.until;
+        return;
+      }
+      var mins = Math.ceil((start - now) / 60000);
+      if (mins < 60) { when.textContent = "Starts in " + mins + " min · " + card.dataset.at; shown = "soon"; }
+    }
+    update();
+    setInterval(update, 30000);
+  })();
+</script>
