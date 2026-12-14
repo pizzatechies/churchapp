@@ -113,6 +113,7 @@
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person-gear"></i> My profile</a></li>
             <li><a class="dropdown-item" href="{% url 'password_change' %}"><i class="bi bi-key"></i> Change password</a></li>
+            <li><a class="dropdown-item" href="{% url 'privacy' %}"><i class="bi bi-shield-lock"></i> Privacy policy</a></li>
             {% if user.is_superuser %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-tools"></i> Django admin</a></li>{% endif %}
             <li>
               <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right"></i> Sign out</button></form>

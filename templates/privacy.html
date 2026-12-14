@@ -1,0 +1,92 @@
+{% load static %}<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy policy · {{ church_name }}</title>
+  <meta name="description" content="How {{ church_name }} looks after the personal information kept in {{ brand.product_name }}.">
+  <script>
+    (function () { try { var t = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.setAttribute("data-bs-theme", t); } catch (e) {} })();
+  </script>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    body { background: var(--bs-body-bg); }
+    .policy { max-width: 760px; margin: 0 auto; padding: calc(24px + var(--app-safe-top)) 16px calc(48px + var(--app-safe-bottom)); line-height: 1.6; }
+    .policy h1 { font-size: 1.75rem; }
+    .policy h2 { font-size: 1.15rem; margin-top: 2rem; }
+    .policy li { margin-bottom: 0.35rem; }
+    .policy .lead-in { color: var(--bs-secondary-color); }
+  </style>
+</head>
+<body>
+<main class="policy">
+  <p class="mb-4"><a href="{{ back_url }}">&larr; Back to {{ brand.app_name }}</a></p>
+  <h1>Privacy policy</h1>
+  <p class="lead-in">{{ church_name }} · {{ brand.app_name }} and the {{ brand.product_name }} apps · Last updated {{ updated|date:"j F Y" }}</p>
+
+  <p>{{ church_name }} uses {{ brand.product_name }}, made by {{ brand.vendor_name }}, to keep its membership register, groups and fellowships, events, sermons and finances, and to give members their own app, {{ brand.product_name }} Connect. This page explains what is kept, why, who can see it and what you can ask for.</p>
+
+  <h2>Who is responsible</h2>
+  <ul>
+    <li><strong>{{ church_name }}</strong> decides what is recorded and who in the church can see it. It is responsible for your information (the "data controller").</li>
+    <li><strong>{{ brand.vendor_name }}</strong> provides and supports the software. It handles the information only to run {{ brand.product_name }} for the church and to help when the church asks for support (a "data processor").</li>
+  </ul>
+
+  <h2>What is kept</h2>
+  <ul>
+    <li><strong>About members:</strong> name and title, gender (or "prefer not to say"), date of birth, marital status, phone, email, where you live, postal address, occupation, ID number if the church records it, baptism and membership details, an emergency contact, the groups and fellowships you belong to and your role in them, notes the church office keeps, and your profile photo if you add one.</li>
+    <li><strong>About giving:</strong> your gifts and pledges, your envelope number, and, for gifts by M-Pesa or bank transfer, the payer's name, phone number and reference as the payment service sends them.</li>
+    <li><strong>About people who work in the church office app:</strong> name, email, phone, photo, their roles, and a record of what they add or change (the audit trail). For staff paid through {{ brand.product_name }}: their pay and the tax and statutory numbers payroll needs.</li>
+    <li><strong>To sign in:</strong> your username and password. Passwords are stored only in a scrambled form that nobody can read, including the church office and {{ brand.vendor_name }}.</li>
+    <li><strong>On your phone, the app keeps:</strong> your church's address, whether the app lock is on, and the church's coming events and their posters for the home-screen widget. Fingerprint and face checks are done by your phone itself: the app never sees or stores them.</li>
+  </ul>
+
+  <h2>What it is used for</h2>
+  <ul>
+    <li>Running the church's membership, groups, fellowships and inductions, and keeping in touch with you.</li>
+    <li>Showing you your groups, the church's events and sermons, and your own giving, pledges and yearly giving statement.</li>
+    <li>Keeping the church's accounts, giving records and payroll, including what the law requires, such as tax records.</li>
+    <li>Signing you in, keeping your account safe, and sending you a link to reset your password when you ask for one.</li>
+  </ul>
+  <p>There is no advertising, and no tracking or analytics. Your information is never sold, and it is not shared with other churches that use {{ brand.product_name }}.</p>
+
+  <h2>Who can see it</h2>
+  <ul>
+    <li><strong>Church office staff</strong> see only what their role needs: for example, the treasurer sees giving, the church secretary sees the membership register, and the media team sees only sermons and events.</li>
+    <li><strong>Members</strong> see their own record and giving, the members of groups they belong to, and what the church shares with everyone, such as events and sermons. If the church turns it on, members also see a summary of the church's finances: totals only, never who gave what.</li>
+    <li><strong>{{ brand.vendor_name }}</strong> can enter the church's records only when the church asks for help, and each time is recorded.</li>
+    <li><strong>Services that run {{ brand.product_name }} for the church:</strong> the company that hosts its server, the email service that sends password-reset emails, and M-Pesa or the church's bank for payments. They use the information only to provide that service.</li>
+    <li><strong>Authorities</strong>, when the law requires it.</li>
+  </ul>
+
+  <h2>Other services you can open from the app</h2>
+  <p>Sermon videos may play from YouTube, Vimeo or Facebook; online meetings open in Google Meet or Zoom; directions open in Google Maps; and "Add to calendar" opens Google, Apple or Outlook calendars. These open only when you tap them, and those companies' own privacy policies apply to them.</p>
+
+  <h2>Where it is kept, and for how long</h2>
+  <ul>
+    <li>Your information is kept on the church's server, run for the church by a cloud hosting company. That server may be outside Kenya; it is used only for the church and is protected as described below.</li>
+    <li>Everything travels over encrypted connections (HTTPS). Copies are made every night so nothing is lost if something goes wrong; the church may also keep copies with its storage provider.</li>
+    <li>Your record is kept while you are part of the church. Financial records, including giving, are kept as long as the law requires. When a photo or poster is replaced or removed, the old one is deleted.</li>
+  </ul>
+
+  <h2>How it is protected</h2>
+  <p>Encrypted connections, scrambled passwords, access by role, a record of who changed what, photos and posters shown only to people allowed to see them, nightly copies, and, on phones, an optional fingerprint, face or PIN lock on the app.</p>
+
+  <h2>Your rights</h2>
+  <p>Under Kenya's Data Protection Act, 2019, you can ask to see the information kept about you, to have it corrected, to have it deleted where the law allows, and to object to how it is used. You can correct your own phone, email, address and other personal details in the members app under <em>My profile</em>. For anything else, contact the church office below. If you are not happy with the answer, you can complain to the Office of the Data Protection Commissioner (odpc.go.ke).</p>
+
+  <h2>Children</h2>
+  <p>The church may record children in its register, for example for Sunday school, with a parent's or guardian's agreement. Logins to the members app are given by the church office.</p>
+
+  <h2>Changes</h2>
+  <p>When this policy changes, the date at the top changes too. The church will let members know about important changes.</p>
+
+  <h2>Contact</h2>
+  <ul>
+    <li><strong>{{ church_name }}</strong>{% if church.email %}: <a href="mailto:{{ church.email }}">{{ church.email }}</a>{% endif %}{% if church.phone %} · {{ church.phone }}{% endif %}{% if church.address %} · {{ church.address|linebreaksbr }}{% endif %}{% if not church.email and not church.phone %}: the church office{% endif %}</li>
+    <li><strong>{{ brand.vendor_name }}</strong>: <a href="mailto:{{ vendor_email }}">{{ vendor_email }}</a></li>
+  </ul>
+</main>
+</body>
+</html>

@@ -52,7 +52,7 @@
   <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>
   {% endfor %}
   {% block content %}{% endblock %}
-  <footer class="portal-footer"><img src="{% static 'brand/pizza-technologies.png' %}" alt="{{ brand.vendor_name }}"> <span>{{ brand.product_name }} by {{ brand.vendor_name }}</span></footer>
+  <footer class="portal-footer"><img src="{% static 'brand/pizza-technologies.png' %}" alt="{{ brand.vendor_name }}"> <span>{{ brand.product_name }} by {{ brand.vendor_name }} · <a href="{% url 'privacy' %}" class="text-reset">Privacy</a></span></footer>
 </main>
 {% with path=request.path %}
 <nav class="portal-tabs d-md-none" aria-label="Main">

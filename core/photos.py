@@ -23,6 +23,34 @@ MAX_MB = 10
 ACCEPT = "image/jpeg,image/png,image/webp"
 
 
+def delete_replaced_files(model, field_name):
+    """Deletes a record's stored picture when it is replaced or removed, or the record is deleted,
+    so old photos and posters don't linger in storage (see the privacy policy)."""
+    from django.db.models.signals import post_delete, post_save, pre_save
+
+    uid = f"tidy-{model._meta.label}-{field_name}"
+
+    def remember(sender, instance, **kwargs):
+        instance._previous_file = (
+            sender._base_manager.filter(pk=instance.pk).values_list(field_name, flat=True).first() if instance.pk else ""
+        ) or ""
+
+    def tidy(sender, instance, **kwargs):
+        previous = getattr(instance, "_previous_file", "")
+        field = getattr(instance, field_name)
+        if previous and previous != (field.name or ""):
+            field.storage.delete(previous)
+
+    def gone(sender, instance, **kwargs):
+        field = getattr(instance, field_name)
+        if field:
+            field.storage.delete(field.name)
+
+    pre_save.connect(remember, sender=model, weak=False, dispatch_uid=uid + "-pre")
+    post_save.connect(tidy, sender=model, weak=False, dispatch_uid=uid + "-post")
+    post_delete.connect(gone, sender=model, weak=False, dispatch_uid=uid + "-delete")
+
+
 def photo_upload_path(instance, filename):
     return f"photos/{connection.schema_name}/{uuid.uuid4().hex[:16]}.jpg"
 

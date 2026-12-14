@@ -4,6 +4,7 @@ from django.urls import include, path
 
 from bankfeeds.urls import callback_urlpatterns as bank_feed_callbacks
 from core import accounts
+from core import views as core_views
 from tenants import church_views
 
 admin.site.site_header = "Ecclesia – database administration"
@@ -11,6 +12,7 @@ admin.site.site_title = "Ecclesia"
 
 urlpatterns = [
     path("accounts/login/", accounts.StaffLoginView.as_view(), name="login"),
+    path("privacy/", core_views.privacy, name="privacy"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("accounts/profile/", accounts.profile, name="profile"),
     path("accounts/profile/photo/", accounts.my_photo, name="my_photo"),

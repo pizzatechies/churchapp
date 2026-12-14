@@ -470,3 +470,54 @@ class StaffPhotoAndNameTests(ChurchTestCase):
             self.assertContains(self.client.get(member.get_absolute_url()), f"/members/{member.pk}/photo/?v=")
             self.client.force_login(self.counter)  # offering counters don't see the membership register
             self.assertEqual(self.client.get(reverse("members:member_photo", args=[member.pk])).status_code, 403)
+
+
+class PrivacyPolicyTests(ChurchTestCase):
+    def test_the_policy_is_public_in_both_apps_with_the_church_details(self):
+        from core.models import ChurchProfile
+
+        profile = ChurchProfile.get()
+        profile.name, profile.email, profile.phone = "Grace Chapel", "office@grace.example", "+254 700 000 000"
+        profile.save()
+        page = self.client.get("/privacy/")  # the office app, not signed in
+        self.assertContains(page, "Privacy policy")
+        self.assertContains(page, "Grace Chapel")
+        self.assertContains(page, "office@grace.example")
+        self.assertContains(page, "Data Protection Act, 2019")
+        self.assertContains(page, "info@pizzatechnologies.co.ke")
+        self.assertContains(self.client.get("/accounts/login/"), 'href="/privacy/"')
+        with self.settings(ROOT_URLCONF="config.urls_portal", APP_NAME="Ecclesia Connect"):
+            self.assertContains(self.client.get("/privacy/"), "Grace Chapel")
+            self.assertContains(self.client.get("/login/"), 'href="/privacy/"')
+
+
+@override_settings(ROOT_URLCONF="config.urls_portal", LOGIN_REDIRECT_URL="portal:home", APP_NAME="Ecclesia Connect")
+class OldPhotosAreDeletedTests(ChurchTestCase):
+    def test_a_replaced_or_removed_photo_is_deleted_from_storage(self):
+        import os
+
+        from core.models import AccountProfile
+        from members import services
+        from members.models import Member
+
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        member = Member.objects.create(first_name="Njeri", last_name="Mwangi")
+        user = services.set_portal_account(member, "njeri", "a-good-pass-123")
+        AccountProfile.password_set_by_someone_else(user, False)
+        self.client.force_login(user)
+        with override_settings(MEDIA_ROOT=media):
+            def upload():
+                self.client.post("/profile/", {"photo": SimpleUploadedFile("me.jpg", jpeg_with_location(), content_type="image/jpeg")})
+                member.refresh_from_db()
+                return os.path.join(media, member.photo.name)
+
+            first = upload()
+            second = upload()
+            self.assertTrue(os.path.exists(second))
+            self.assertFalse(os.path.exists(first))  # the old photo is gone
+            self.client.post("/profile/", {"remove_photo": "on"})
+            self.assertFalse(os.path.exists(second))
+            third = upload()
+            member.delete()
+            self.assertFalse(os.path.exists(third))  # and with the record

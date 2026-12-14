@@ -115,9 +115,50 @@ A server set up before this feature needs `sudo bash install.sh` run once more, 
 ## Good to know
 
 - **Budget alert:** in the AWS console, open **Billing and Cost Management** → **Budgets** → **Create budget** → **Monthly cost budget**. Set, say, USD 15, so AWS emails you if the bill goes higher than expected.
-- **Backups:** the server saves a copy of the database every night at 02:30 and keeps 14 days of them in `/opt/ecclesia-backups`. For a copy of the whole server, turn on **Automatic snapshots** on the instance's **Snapshots** tab. Snapshots cost a little per GB each month.
+- **Backups:** see [Backups](#backups) below.
 - **Updates:** connect and run `cd /opt/ecclesia && sudo git pull && sudo docker compose up -d --build`.
 - **A bigger server later:** make a snapshot, then choose **Create new instance** from it with a bigger plan. Move the static IP to the new server.
+
+## Backups
+
+Every night at 02:30 the server runs `/usr/local/bin/ecclesia-backup`. It saves:
+
+- **The database** (every church's records): `/opt/ecclesia-backups/ecclesia-<date>.sql.gz`, one a night, kept for 14 days.
+- **The uploaded files** (photos, event posters, sermons, receipts, logos): `/opt/ecclesia-backups/media/`, brought up to date each night. Files deleted in Ecclesia stay in this copy, so something removed by mistake can still be found.
+
+Run it by hand any time with `sudo ecclesia-backup`. What happened is in `/var/log/ecclesia-backup.log`: each run ends with `backup finished OK`, or `backup FAILED` and what failed.
+
+### A copy away from the server (Amazon S3)
+
+The copies above are on the server itself, so they are lost with it. To keep a copy in Amazon S3 as well (a few US cents a month for a church), do these steps once. No keys or passwords are stored on the server: it is given permission through an IAM role.
+
+1. **Create the bucket.** In the AWS console open **S3** → **Create bucket**. Give it a name such as `lifesource254-ecclesia-backups`, choose the same region as the server (for example **Europe (Stockholm) eu-north-1**), leave **Block all public access** on, and turn **Bucket Versioning** on (old copies are kept if a file is overwritten). Click **Create bucket**.
+2. **Create the permission.** Open **IAM** → **Policies** → **Create policy** → **JSON**, and paste this, with your bucket's name in both places:
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::lifesource254-ecclesia-backups" },
+       { "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject"], "Resource": "arn:aws:s3:::lifesource254-ecclesia-backups/ecclesia/*" }
+     ]
+   }
+   ```
+   Click **Next**, name it `ecclesia-backups`, and **Create policy**. It lets the server add copies but not delete any.
+3. **Create the role.** **IAM** → **Roles** → **Create role** → **AWS service** → **EC2** → **Next**, tick `ecclesia-backups`, **Next**, name it `ecclesia-server`, **Create role**.
+4. **Give the role to the server.** **EC2** → **Instances** → select the server → **Actions** → **Security** → **Modify IAM role** → choose `ecclesia-server` → **Update IAM role**.
+5. **Tell Ecclesia the bucket.** Put the bucket's name and region in `BACKUP_S3_BUCKET` and `BACKUP_S3_REGION` at the top of `install.sh` and run `sudo bash install.sh` again. It runs a backup straight away; the last lines it prints should end with `copied to s3://...` and `backup finished OK`.
+
+Optional: on the bucket's **Management** tab, add a **lifecycle rule** that deletes noncurrent versions after 90 days, so old copies don't pile up.
+
+On Lightsail, which has no IAM roles, use Lightsail's **Automatic snapshots** (on the instance's **Snapshots** tab) for a copy of the whole server instead.
+
+### Getting things back
+
+- **The database from a night's backup** (this replaces what is there now, after keeping a copy of it):
+  `cd /opt/ecclesia && sudo bash deploy/move-in.sh /opt/ecclesia-backups/ecclesia-<date>.sql.gz`
+- **Uploaded files:** copy them back into the apps' file storage:
+  `cd /opt/ecclesia && sudo docker compose cp /opt/ecclesia-backups/media/. admin:/app/media/`
+- **From S3** (for example onto a new server): download the files from the bucket's `ecclesia/` folder in the S3 console, or on the new server, once it has the role: `sudo docker run --rm --network host -e AWS_DEFAULT_REGION=<region> -v /opt/ecclesia-backups:/backup amazon/aws-cli s3 sync s3://<bucket>/ecclesia/ /backup`, then restore as above.
 
 ## EC2 instead of Lightsail
 

@@ -747,3 +747,10 @@ class Event(models.Model):
             lines.append("URL:" + self.join_url)
         lines += ["END:VEVENT", "END:VCALENDAR"]
         return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+# Replaced or removed photos and posters are deleted from storage, not kept.
+from core.photos import delete_replaced_files  # noqa: E402
+
+delete_replaced_files(Member, "photo")
+delete_replaced_files(Event, "poster")

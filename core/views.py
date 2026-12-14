@@ -1,3 +1,4 @@
+import datetime
 import io
 import mimetypes
 
@@ -21,6 +22,7 @@ from django.http import (
     JsonResponse,
 )
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -235,6 +237,29 @@ def backup(request):
         model = apps.get_model(label)
         counts.append((model._meta.verbose_name_plural.title(), model.objects.count()))
     return render(request, "core/backup.html", {"counts": counts})
+
+
+PRIVACY_POLICY_UPDATED = datetime.date(2026, 12, 14)
+
+
+@login_not_required
+def privacy(request):
+    """The privacy policy, with this church's name and contact details. Public: app stores link to it."""
+    from django.urls import NoReverseMatch
+
+    on_platform = getattr(connection, "schema_name", "public") == "public"
+    church = None if on_platform else ChurchProfile.cached()
+    try:
+        back = reverse("portal:home")
+    except NoReverseMatch:
+        back = reverse("dashboard") if not on_platform else "/"
+    return render(request, "privacy.html", {
+        "church": church,
+        "church_name": church.name if church else "Your church",
+        "updated": PRIVACY_POLICY_UPDATED,
+        "vendor_email": settings.VENDOR_EMAIL,
+        "back_url": back,
+    })
 
 
 @login_not_required

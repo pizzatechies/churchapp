@@ -2,11 +2,12 @@
 
 from django.urls import include, path
 
-from core.views import health
+from core.views import health, privacy
 from tenants import views
 
 urlpatterns = [
     path("healthz/", health, name="health"),
+    path("privacy/", privacy, name="privacy"),
     path("platform/", include("tenants.urls")),
     path("", views.find_church, name="find_church"),
 ]

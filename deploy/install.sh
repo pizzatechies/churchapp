@@ -25,6 +25,12 @@ MEMBERS_DOMAIN=''
 # DEMO='yes' loads the sample church with one-click demo logins and resets it every
 # night, for showing Ecclesia to visitors. Never use it for a real church.
 DEMO='no'
+# Off-server backups (optional): an Amazon S3 bucket that gets a copy of every nightly backup.
+# On AWS, give the server an IAM role that may write to the bucket (see deploy/AWS.md, "Backups"),
+# then put the bucket's name and region here, e.g. 'lifesource-backups' and 'eu-north-1'.
+# Once set, it's remembered: later runs can leave these empty.
+BACKUP_S3_BUCKET=''
+BACKUP_S3_REGION=''
 REPO='https://github.com/pizzatechies/churchapp.git'
 # ---------------------------------------------------------------------------------
 
@@ -144,6 +150,10 @@ set_env() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else ech
 set_env SERVER_IP "$IP"
 set_env ADMIN_APP_URL "https://$ADMIN_DOMAIN"
 set_env MEMBERS_APP_URL "https://$MEMBERS_DOMAIN"
+if [ -n "$BACKUP_S3_BUCKET" ]; then
+  set_env BACKUP_S3_BUCKET "$BACKUP_S3_BUCKET"
+  set_env BACKUP_S3_REGION "$BACKUP_S3_REGION"
+fi
 
 echo "--- Building and starting Ecclesia (this takes a few minutes the first time)"
 docker compose up -d --build
@@ -229,9 +239,85 @@ chmod 755 /usr/local/bin/ecclesia-domains
 echo "--- Scheduling nightly backups"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
+cat > /usr/local/bin/ecclesia-backup <<'SCRIPT'
+#!/bin/bash
+# Backs up Ecclesia: the database (every church's records) and the uploaded files (photos,
+# posters, sermons, receipts, logos). cron runs it every night at 02:30 (/etc/cron.d/ecclesia);
+# it's safe to run by hand any time:  sudo ecclesia-backup
+#
+#   /opt/ecclesia-backups/ecclesia-<date>.sql.gz   the database, one per night, kept 14 days
+#   /opt/ecclesia-backups/media/                   the uploaded files, brought up to date each night
+#
+# With BACKUP_S3_BUCKET in /opt/ecclesia/.env, both are also copied to that S3 bucket, using the
+# server's IAM role (no keys are kept on the server). What happened: /var/log/ecclesia-backup.log
+set -uo pipefail
+APP_DIR=/opt/ecclesia
+BACKUP_DIR=/opt/ecclesia-backups
+LOG=/var/log/ecclesia-backup.log
+cd "$APP_DIR" || exit 1
+exec >> "$LOG" 2>&1
+setting() { sed -n "s/^$1=//p" .env | tail -n 1; }
+FAILED=""
+echo "=== $(date -u '+%F %T') UTC: backup started"
+mkdir -p "$BACKUP_DIR/media"
+chmod 700 "$BACKUP_DIR"
+
+# 1. The database.
+DUMP="$BACKUP_DIR/ecclesia-$(date +%F).sql.gz"
+DB_USER=$(setting POSTGRES_USER); DB_NAME=$(setting POSTGRES_DB)
+if docker compose exec -T db pg_dump -U "${DB_USER:-ecclesia}" "${DB_NAME:-ecclesia}" | gzip > "$DUMP.part" \
+   && [ "$(gzip -dc "$DUMP.part" | head -c 100 | wc -c)" -gt 0 ]; then
+  mv "$DUMP.part" "$DUMP"
+  echo "database: $(du -h "$DUMP" | cut -f1)"
+else
+  rm -f "$DUMP.part"
+  FAILED="$FAILED database"
+fi
+find "$BACKUP_DIR" -maxdepth 1 -name 'ecclesia-*.sql.gz' -mtime +14 -delete
+
+# 2. The uploaded files: copy what's new into the backup folder. Files deleted in Ecclesia stay
+#    here, so the folder also holds anything that was removed by mistake.
+CONTAINER=$(docker compose ps -q admin | head -n 1)
+MEDIA=""
+if [ -n "$CONTAINER" ]; then
+  MEDIA=$(docker inspect -f '{{ range .Mounts }}{{ if eq .Destination "/app/media" }}{{ .Source }}{{ end }}{{ end }}' "$CONTAINER")
+fi
+if [ -n "$MEDIA" ] && [ -d "$MEDIA" ]; then
+  if cp -a --update "$MEDIA/." "$BACKUP_DIR/media/"; then
+    echo "files: $(find "$BACKUP_DIR/media" -type f | wc -l) files, $(du -sh "$BACKUP_DIR/media" | cut -f1)"
+  else
+    FAILED="$FAILED files"
+  fi
+else
+  FAILED="$FAILED files(not-found)"
+fi
+
+# 3. A copy away from this server.
+BUCKET=$(setting BACKUP_S3_BUCKET)
+if [ -n "$BUCKET" ]; then
+  REGION=$(setting BACKUP_S3_REGION)
+  if docker run --rm --network host -e AWS_DEFAULT_REGION="${REGION:-us-east-1}" \
+       -v "$BACKUP_DIR":/backup:ro amazon/aws-cli s3 sync /backup "s3://$BUCKET/ecclesia/" \
+       --exclude '*.part' --only-show-errors; then
+    echo "copied to s3://$BUCKET/ecclesia/"
+  else
+    FAILED="$FAILED s3"
+  fi
+fi
+
+if [ -n "$FAILED" ]; then
+  echo "=== backup FAILED:$FAILED"
+  exit 1
+fi
+echo "=== backup finished OK"
+SCRIPT
+chmod 755 /usr/local/bin/ecclesia-backup
+# A first backup now, so a problem shows up today rather than tonight.
+/usr/local/bin/ecclesia-backup || echo "The backup didn't finish: see /var/log/ecclesia-backup.log"
+tail -n 4 /var/log/ecclesia-backup.log 2>/dev/null || true
 cat > /etc/cron.d/ecclesia <<EOF
-# Nightly database backup, kept for 14 days.
-30 2 * * * root cd $APP_DIR && docker compose exec -T db pg_dump -U ecclesia ecclesia | gzip > $BACKUP_DIR/ecclesia-\$(date +\%F).sql.gz && find $BACKUP_DIR -name '*.sql.gz' -mtime +14 -delete
+# Nightly backup of the database and the uploaded files (see /usr/local/bin/ecclesia-backup).
+30 2 * * * root /usr/local/bin/ecclesia-backup > /dev/null 2>&1
 # Churches' own web addresses: check them and keep their HTTPS working.
 */2 * * * * root /usr/local/bin/ecclesia-domains > /dev/null 2>&1
 # Churches' events: read again from their websites' events pages (Admin → Events).
@@ -252,7 +338,7 @@ Administrator login:             $ADMIN_USERNAME (the password you chose in the 
                                  for the church and for the super admin console
 
 In the apps, enter $ADMIN_DOMAIN (Windows app) or $MEMBERS_DOMAIN (Android app).
-Settings: $APP_DIR/.env   Backups: $BACKUP_DIR   Log: /var/log/ecclesia-install.log
+Settings: $APP_DIR/.env   Backups: $BACKUP_DIR (sudo ecclesia-backup)   Log: /var/log/ecclesia-install.log
 Update Ecclesia later with:  cd $APP_DIR && sudo git pull && sudo docker compose up -d --build
 EOF
 cat /root/ecclesia-READY.txt

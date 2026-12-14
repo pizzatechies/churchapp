@@ -237,6 +237,7 @@ APP_NAME = "Ecclesia Admin"
 APP_SHORT_NAME = "Ecclesia Admin"
 APP_TAGLINE = "Church management & finance"
 VENDOR_NAME = "Pizza Technologies"
+VENDOR_EMAIL = os.environ.get("VENDOR_EMAIL", "info@pizzatechnologies.co.ke")
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"

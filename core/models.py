@@ -236,3 +236,9 @@ class AccountProfile(models.Model):
         if profile.must_change_password != value:
             profile.must_change_password = value
             profile.save(update_fields=["must_change_password"])
+
+
+# Replaced or removed photos are deleted from storage, not kept.
+from .photos import delete_replaced_files  # noqa: E402
+
+delete_replaced_files(AccountProfile, "photo")
