@@ -45,7 +45,7 @@ It defaults to **Kenya** (Kenya Shillings, M-Pesa, PAYE/NSSF/SHIF/Housing Levy p
 - **Gender-sensitive by design**: gender is recorded with a *Prefer not to say* option; groups can be **Women only**, **Men only** or open to everyone, with optional age limits (e.g. Youth 18–35), and these rules are enforced at induction. Membership statistics break down every age group and every group by gender. Avatars and charts never use stereotyped gender colours.
 - **Groups & fellowships**: fellowships, ministries/departments, home cells, choirs & worship teams, classes and committees with meeting day/time/place, leaders (chair, assistant, secretary, treasurer, patron).
 - **Induction**: induct one member from their profile or many at once from the group page; the system lists only eligible people and explains any refusal. Members' **requests to join** from the members app arrive in a queue for approval.
-- **Sermons**: upload audio, video and notes/slides, or link YouTube/Vimeo/Facebook; publish to the members app. Media streams with seeking support (HTTP range requests).
+- **Sermons**: link the YouTube, Vimeo or Facebook video, upload audio and notes/slides, and publish to the members app. Videos are added as links (they stream better and keep large files off the server and its backups); `SERMON_VIDEO_UPLOADS=1` brings back video file uploads. Uploaded media streams with seeking support (HTTP range requests).
 - **Events**: Sunday services, weekly and monthly meetings ("first Sunday of every month"), and events on one date or over several days (conferences, camps), each with an optional poster, held in person (with a map link) or online (Google Meet, Zoom, YouTube), with an order of service and "what to expect". Link the church website's events page and the members app shows the same events, checked every hour; or add them by hand.
 - **Members app logins**: create a member's login from their profile; staff logins and member logins are kept apart.
 
@@ -286,6 +286,7 @@ All settings are environment variables (see `.env.example`).
 | `CHURCH_COUNTRY` | `KE` | Country preset applied on first setup (Docker) |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | — | First administrator, created on start if missing (Docker) |
 | `MAX_UPLOAD_MB` / `SERMON_MAX_UPLOAD_MB` | 15 / 300 | Upload limits |
+| `SERMON_VIDEO_UPLOADS` | off | `1` lets staff upload sermon video files as well as adding video links |
 | `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | — | Optional object storage for uploads |
 | `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET` | — | Optional: lets *Link account* register a Paybill/Till's payment address with Safaricom (Daraja). Receiving payments needs no keys |
 | `MPESA_ENVIRONMENT` | `production` | `sandbox` to test against Safaricom's sandbox |

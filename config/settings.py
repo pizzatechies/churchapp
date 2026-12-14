@@ -161,6 +161,9 @@ MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 MEDIA_URL = "/media/"
 MAX_UPLOAD_SIZE = int(os.environ.get("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 SERMON_MAX_UPLOAD_SIZE = int(os.environ.get("SERMON_MAX_UPLOAD_MB", "300")) * 1024 * 1024
+# Sermon videos are added as YouTube, Vimeo or Facebook links: they stream better, and keep large files
+# off the server and out of its backups. SERMON_VIDEO_UPLOADS=1 brings back the video file upload.
+SERMON_VIDEO_UPLOADS = env_bool("SERMON_VIDEO_UPLOADS", False)
 
 # Bank feeds: M-Pesa Paybill/Till payments arrive live from Safaricom's Daraja API.
 # The keys are only needed to register the payment address from inside Ecclesia.

@@ -105,10 +105,21 @@ class SermonForm(StyledModelForm):
                   "notes_file", "is_published"]
         widgets = {"summary": forms.Textarea(attrs={"rows": 4})}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Videos are added as links. A sermon that already has an uploaded video keeps the box, to change or remove it.
+        if not settings.SERMON_VIDEO_UPLOADS and not self.instance.video_file:
+            del self.fields["video_file"]
+        self.fields["video_url"].help_text = (
+            "Paste the YouTube, Vimeo or Facebook link (on YouTube: Share → Copy link). Members watch it in the app."
+        )
+
     def clean(self):
         data = super().clean()
         limit = settings.SERMON_MAX_UPLOAD_SIZE
         for name in ("audio_file", "video_file", "notes_file"):
+            if name not in self.fields:
+                continue
             f = data.get(name)
             if f and hasattr(f, "size") and f.size > limit:
                 self.add_error(name, f"Files must be smaller than {limit // (1024 * 1024)} MB. Use a video link for long videos.")

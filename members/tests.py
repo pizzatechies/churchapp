@@ -719,3 +719,29 @@ class EventPosterTests(ChurchTestCase):
             self.assertEqual(self.client.get(current).status_code, 200)
             Event.objects.filter(pk=self.event.pk).update(is_published=False)
             self.assertEqual(self.client.get(current).status_code, 404)
+
+
+
+class SermonVideoLinkTests(ChurchTestCase):
+    """Sermon videos are added as links; the video file upload is hidden unless the server turns it on."""
+
+    def test_the_video_upload_box_is_hidden(self):
+        from core.permissions import MEDIA_TEAM
+
+        self.client.force_login(self.users[MEDIA_TEAM])
+        page = self.client.get(reverse("members:sermon_create"))
+        self.assertNotContains(page, 'name="video_file"')
+        self.assertContains(page, 'name="video_url"')
+        self.assertContains(page, "Share → Copy link")
+        self.client.post(reverse("members:sermon_create"), {
+            "title": "Walking in faith", "preacher": "Pastor Ken", "date": "2026-12-13",
+            "video_url": "https://youtu.be/dQw4w9WgXcQ", "is_published": "on",
+            "video_file": ContentFile(b"not allowed", name="service.mp4"),
+        })
+        sermon = Sermon.objects.get(title="Walking in faith")
+        self.assertEqual((sermon.youtube_id, bool(sermon.video_file)), ("dQw4w9WgXcQ", False))
+        with override_settings(SERMON_VIDEO_UPLOADS=True):
+            self.assertContains(self.client.get(reverse("members:sermon_create")), 'name="video_file"')
+        # A sermon that already has an uploaded video keeps the box, to change or remove it.
+        Sermon.objects.filter(pk=sermon.pk).update(video_file="sermons/video/2026/old.mp4")
+        self.assertContains(self.client.get(reverse("members:sermon_edit", args=[sermon.pk])), 'name="video_file"')
