@@ -4,7 +4,10 @@ android {
     namespace = "com.pizzatechnologies.ecclesia.connect"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.pizzatechnologies.ecclesia.connect"
+        // A church's own edition is its own app in the stores, with its own ID and name on the phone:
+        // ECCLESIA_ANDROID_APP_ID (e.g. ke.co.yourchurch.app) and ECCLESIA_APP_NAME (e.g. "Grace Chapel").
+        applicationId System.getenv("ECCLESIA_ANDROID_APP_ID") ?: "com.pizzatechnologies.ecclesia.connect"
+        manifestPlaceholders = [appLabel: System.getenv("ECCLESIA_APP_NAME") ?: "@string/app_name"]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 9

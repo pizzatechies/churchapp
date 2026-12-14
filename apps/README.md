@@ -30,6 +30,8 @@ The native apps are thin, fast shells around your church's own Ecclesia server, 
 
 To ship an app that is locked to one church (no address screen), set `ECCLESIA_CONNECT_URL` (mobile) or `ECCLESIA_ADMIN_URL` (desktop) when building, for example `ECCLESIA_CONNECT_URL=https://members.yourchurch.org npm run sync`. In GitHub Actions set it as a repository *variable* of the same name.
 
+For a church's own Android app in Google Play, also give it its own app ID and name on the phone when building: `ECCLESIA_ANDROID_APP_ID=ke.co.yourchurch.app ECCLESIA_APP_NAME="Grace Chapel"` (for LifeSource Church: `ke.co.lifesourcechurch254.app` and `LifeSource`). The general Ecclesia Connect keeps `com.pizzatechnologies.ecclesia.connect`. Google Play takes the `.aab` from `./gradlew bundleRelease`, signed with the upload key.
+
 ## Building with GitHub Actions (no Mac or Windows PC needed)
 
 Two workflows in `.github/workflows/` build everything in the cloud:
